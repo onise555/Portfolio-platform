@@ -150,6 +150,8 @@ export class SectionHost {
   readonly density = input<'teaser' | 'full'>('teaser');
   /** The kinds this page hosts. Empty means all of them. */
   readonly only = input<readonly SectionKind[]>([]);
+  /** The sections this host draws, by key - one the owner composed, in its page's place. Empty means every one. */
+  readonly keys = input<readonly string[]>([]);
   /** Draw a default section for each part of the person the owner filled in but never made a section for (About does; Home asks for it). */
   readonly defaults = input(false);
 
@@ -227,8 +229,10 @@ export class SectionHost {
       list.splice(at + 1, 0, { kind, key: `default-${kind.toLowerCase()}`, order: 0, isVisible: true });
     }
 
+    const keys = this.keys();
     return list
       .filter(s => only.length === 0 || only.includes(s.kind as SectionKind))
+      .filter(s => keys.length === 0 || keys.includes(s.key))
       .filter(s => this.hasContent(s.kind));
   });
 
@@ -248,6 +252,17 @@ export class SectionHost {
       default: return true;
     }
   }
+}
+
+/**
+ * Whether the owner composed a section: gave it a layout, a motion, a style or a card of its own, or
+ * - a Work band - narrowed it to some pieces. Home and About draw such a section as composed, by
+ * this host; every other section is drawn the way the design sheet draws its kind.
+ */
+export function composedSection(s: PortfolioSection): boolean {
+  if (s.layout || s.motion || s.style || s.card) return true;
+  const f = s.filter;
+  return s.kind === 'Work' && !!(f?.facets?.length || f?.disciplineIds?.length || f?.tagIds?.length);
 }
 
 /** The parts of the person a page draws even when the owner never made a section for them. */

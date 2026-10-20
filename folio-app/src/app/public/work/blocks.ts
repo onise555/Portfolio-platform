@@ -153,8 +153,14 @@ export class BlockMedia {
 
 // --- code -------------------------------------------------------------------------------------
 
+/** A language as its people write it - "csharp" is C# - or the owner's own word for it. */
+export function languageName(language: string | null | undefined): string {
+  const raw = (language ?? '').trim();
+  return LANGUAGE_NAMES[raw.toLowerCase()] ?? raw;
+}
+
 /** The languages a code block names, as their people write them. */
-const LANGUAGE_NAMES: Record<string, string> = {
+export const LANGUAGE_NAMES: Record<string, string> = {
   csharp: 'C#', cs: 'C#', 'c#': 'C#', fsharp: 'F#', ts: 'TypeScript', typescript: 'TypeScript', js: 'JavaScript',
   javascript: 'JavaScript', py: 'Python', python: 'Python', sql: 'SQL', json: 'JSON', html: 'HTML', css: 'CSS',
   scss: 'SCSS', bash: 'Shell', sh: 'Shell', shell: 'Shell', powershell: 'PowerShell', ps1: 'PowerShell', yaml: 'YAML',
@@ -234,10 +240,7 @@ export class BlockCode {
   readonly block = input.required<Block>();
 
   /** The language as its people write it - "csharp" is C# - or the owner's own word for it. */
-  readonly languageName = computed(() => {
-    const raw = (this.block().language ?? '').trim();
-    return LANGUAGE_NAMES[raw.toLowerCase()] ?? raw;
-  });
+  readonly languageName = computed(() => languageName(this.block().language));
 
   /**
    * A caption that is a file's name - "PublishWorkItemHandler.cs" - heads the panel beside the
@@ -579,7 +582,7 @@ export class BlockCompare {
             <div class="decision__choice"><p class="decision__k">{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
           }
           @if (b.tradeoff) {
-            <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ b.tradeoff }}</p></div>
+            <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ cost(b.tradeoff) }}</p></div>
           }
         </div>
       }
@@ -612,6 +615,15 @@ export class BlockDecision {
   readonly block = input.required<Block>();
   /** The heading's id: the block's own when it has one, so the server and the browser agree. */
   get headingId(): string { return this.block().id ? `decision-${this.block().id}` : this.fallbackId; }
+
+  /**
+   * The cost as the owner wrote it, without the "Cost:" its label already says - "THE COST / Cost:
+   * no long takes" read the word twice - and starting with a capital once the prefix is gone.
+   */
+  cost(text: string): string {
+    const rest = text.replace(/^\s*(?:the\s+)?(?:cost|trade-?offs?)\s*[:—–-]\s*/i, '');
+    return rest === text ? text : rest.replace(/^\p{Ll}/u, c => c.toUpperCase());
+  }
 }
 
 // --- numbers ----------------------------------------------------------------------------------

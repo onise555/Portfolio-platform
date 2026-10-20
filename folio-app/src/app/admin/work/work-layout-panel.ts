@@ -10,8 +10,8 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
 
 /**
  * This piece's own layout - the composition engine's LayoutSpec, set on one case study instead of
- * the preset every case study shares. Most pieces have none, and clearing one hands the piece
- * back to the preset.
+ * the reading column every case study has. Most pieces have none, and clearing one hands the piece
+ * back to the column.
  *
  * It is edited with the layout form the section editor and the presets use: the arrangement,
  * its options, and the screen sizes at which it changes. A saved layout preset can be loaded as
@@ -27,7 +27,7 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
   template: `
     <section class="panel">
       <h2 class="panel__title">Layout of this piece</h2>
-      <p class="note">{{ item().customLayout ? 'This piece has its own layout.' : 'None: the case-study preset decides.' }}</p>
+      <p class="note">{{ item().customLayout ? 'This piece has its own layout.' : 'None: the blocks read as one column, as on every case study.' }}</p>
 
       @if (layoutPresets().length) {
         <div class="actions">
@@ -40,7 +40,7 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
       }
 
       <folio-layout-spec-form [spec]="draft()" (specChange)="draft.set($event)" [disabled]="busy()"
-        noneText="No layout of its own: the case-study preset decides." addText="Give this piece its own layout" />
+        noneText="No layout of its own: the blocks read as one column." addText="Give this piece its own layout" />
       <folio-save-as-preset kind="Layout" [spec]="draft()" [disabled]="busy()" (saved)="loadPresets()" />
       <div class="actions">
         <button class="button button--quiet" type="button" (click)="previewing.set(!previewing())" [attr.aria-expanded]="previewing()">{{ previewing() ? 'Hide the preview' : 'Preview the case study' }}</button>
@@ -52,7 +52,7 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
         <button class="button button--quiet" type="button" (click)="save()" [disabled]="busy() || !!issues().length || !changed()">Save the layout</button>
         @if (changed()) { <button class="button button--quiet" type="button" (click)="draft.set(stored())" [disabled]="busy()">Discard changes</button> }
         @if (item().customLayout) {
-          <button class="button button--quiet" type="button" (click)="clear()" [disabled]="busy()">Clear it, use the preset</button>
+          <button class="button button--quiet" type="button" (click)="clear()" [disabled]="busy()">Clear it, read as one column</button>
         }
       </div>
     </section>

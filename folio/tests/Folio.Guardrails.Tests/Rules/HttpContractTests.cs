@@ -255,6 +255,16 @@ public static class HttpContractTests
 
         var etag = live.Headers.ETag?.Tag;
         Check.True(!string.IsNullOrEmpty(etag), "the response carries an ETag");
+        // SPEC 6: the browser asks again every time (a browser cannot be purged, and an owner's
+        // change has to be on their next reload); the CDN keeps it for its time and is purged by tag.
+        // Read as a visitor reads it: a signed-in caller is handed a token, and with it no-store.
+        var asVisitor = await app.CreateClient().GetAsync("/api/v1/public/portfolios/system-probe");
+        Check.True(asVisitor.Headers.CacheControl is { NoCache: true, Public: true } && asVisitor.Headers.CacheControl.MaxAge is null,
+            $"a browser revalidates a public read on every use ({asVisitor.Headers.CacheControl})");
+        Check.True(asVisitor.Headers.TryGetValues("CDN-Cache-Control", out var edge) && edge.Single().Contains("max-age=60", StringComparison.Ordinal),
+            "the CDN is given the route's time in its own header");
+        Check.True(asVisitor.Headers.TryGetValues("Cache-Tag", out var tag) && tag.Single() == "public-content",
+            "and the tag a content change purges it by");
 
         var conditional = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/portfolios/system-probe");
         conditional.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(etag!));

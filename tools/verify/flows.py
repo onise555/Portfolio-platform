@@ -142,6 +142,7 @@ def flow_forgotten_password(admin, out):
     try:
         before = set(glob.glob(os.path.join(BOX, '*.eml')))
         ui.go('/admin/login')
+        ui.wait_sign_in_form()
         ui.press('Forgot your password?')
         ui.fill('Email', addr, scope='form:has(#forgot-email)')
         ui.press('Send the link', 'button[type="submit"]')

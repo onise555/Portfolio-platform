@@ -150,7 +150,31 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
-## Current state (2026-10-19) - read this first
+## Current state (2026-10-20) - read this first
+
+**The composition engine, end to end (2026-10-20).** What the Layout screen saves is now what the
+site shows; `tools/verify/composition.py` (31 cases at 375/820/1280, light and dark, reduced motion,
+and the Layout form itself) holds it there:
+- Home and About drew every section the v13 sheet's way and ignored the section's layout, motion,
+  style, card and a Work band's filter. A composed section is now drawn by the section host
+  (`composedSection`); one without a design is the sheet's. Orbit is Home's ring; the About
+  section's style and motion are the bio's.
+- Public reads told the browser `max-age=60, stale-while-revalidate=300`: an owner who saved and
+  reloaded saw the old page for minutes (the server's new page, then the browser's stale copy over
+  it on hydration). Now `no-cache` + ETag for the browser, `CDN-Cache-Control` for the edge, and the
+  `Cache-Tag` the purge-by-tag was always sent for (SPEC 6).
+- The engine: "Fewer columns on narrow screens" did nothing (the formula gave the full count at
+  every width) and is now the default; Masonry, Split and Orbit-as-grid fit a phone; a span rule no
+  longer adds a column past the edge; a carousel built on the loading outline is rebuilt on the
+  real list (it had no controls); the owner's style wins over a section's own frame; framed card
+  shells hold their words off the frame; Actions and Meta slots are honoured on work cards; items
+  stretched to a row keep their lines together.
+- The outbox drains a burst instead of one batch a poll (seven hundred cache evictions had held a
+  password reset for over ten minutes).
+- Case studies: "1 iteration", C# for a system's snippet, a system without code reads full width,
+  the game panel labels its playtime and download, durations read the same everywhere (1:32), a
+  board's pictures line up, a decision's cost no longer repeats "Cost:".
+- The verify site had seven duplicate Work bands (left by testing on 2026-10-09/10); removed.
 
 **Review and verification pass (2026-10-19, branch `review/area-agents`).** What three area agents
 left half-done is finished, and every tool in `tools/verify/` ran against the result:

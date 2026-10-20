@@ -176,8 +176,14 @@ class UI:
         arg = 'undefined' if body is None else json.dumps(body)
         return self.js(f'window.__api({json.dumps(method)}, {json.dumps(path)}, {arg})')
 
+    def wait_sign_in_form(self, timeout=30):
+        """The sign-in form itself, not a fixed settle: a busy machine or a page compiled for the first
+        time takes longer than one, and a flow that pressed into an empty page failed for no fault of the app."""
+        self.wait('the sign-in form', "!!document.querySelector('input[type=\"email\"]') && !!document.querySelector('input[type=\"password\"]')", timeout)
+
     def sign_in(self, email, password, code=None):
         self.go('/admin/login')
+        self.wait_sign_in_form()
         self.fill('Email', email)
         self.fill('Password', password)
         self.press('Sign in', 'button[type="submit"]')

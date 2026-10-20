@@ -14,10 +14,20 @@ import { AVAILABILITY, brandKey, label, socialName, workMeta } from '../sections
 import { forEngineers } from '../sections/hero';
 import { PlatformSection } from '../sections/platform-section';
 import { ProfileBento } from '../sections/profile-bento';
-import { SectionHost } from '../sections/section-host';
+import { SectionHost, composedSection } from '../sections/section-host';
 import { PageState } from './page-state';
 import { LocalTime } from '../shell/local-time';
 import { TPipe } from '../copy-pipe';
+
+/** One band of Home: the sheet's work ring, the sheet's profile bento, or sections drawn by the section host. */
+interface HomeBlock {
+  id: string;
+  draw: 'Work' | 'Profile' | 'Host';
+  /** The kinds the host draws, each in the kind's own way. */
+  only?: SectionKind[];
+  /** The sections the host draws, as the owner composed them. */
+  keys?: string[];
+}
 
 /** The bio's first sentence. */
 function firstSentence(text: string | null | undefined): string | null {
@@ -41,6 +51,12 @@ function firstSentence(text: string | null | undefined): string | null {
  * row of brand tiles. References: one, set large. Experience, education, certificates, awards,
  * languages: their teasers. About is not drawn twice - the bio is in the opening - and Contact is
  * the footer's. For the reader who builds things, how the site is built closes the page.
+ *
+ * That is the page as the sheet draws it, and every section without a design of its own is drawn
+ * that way. A section the owner composed in the admin - a layout, a motion, a style or a card of
+ * its own, or a Work band narrowed to some pieces - is drawn as composed instead, in its place, by
+ * the section host and the composition engine: what the admin's Layout screen saves is what Home
+ * shows.
  */
 @Component({
   selector: 'folio-home',
@@ -119,8 +135,8 @@ function firstSentence(text: string | null | undefined): string | null {
         </div>
       </section>
 
-      @for (b of homeBlocks(); track b) {
-        @switch (b) {
+      @for (b of homeBlocks(); track b.id) {
+        @switch (b.draw) {
           @case ('Work') {
             <section class="work folio-container" aria-labelledby="work-title">
               <header class="head">
@@ -160,7 +176,7 @@ function firstSentence(text: string | null | undefined): string | null {
           }
 
           @default {
-            <folio-section-host class="folio-container" [portfolio]="p" density="teaser" [defaults]="true" [only]="[b]" />
+            <folio-section-host class="folio-container composed" [portfolio]="p" density="teaser" [defaults]="!b.keys" [only]="b.only ?? []" [keys]="b.keys ?? []" />
           }
         }
       }
@@ -313,8 +329,8 @@ function firstSentence(text: string | null | undefined): string | null {
     @media (max-width: 600px) { .head { margin-block-end: 18px; } .head__title { font-size: 1.375rem; } }
 
     /* ---- selected work: the ring ---------------------------------------------------------- */
-    .work { padding-block: 0 72px; }
-    @media (max-width: 600px) { .work { padding-block-end: 48px; } }
+    .work, .composed { display: block; padding-block: 0 72px; }
+    @media (max-width: 600px) { .work, .composed { padding-block-end: 48px; } }
     .ring-sk { display: grid; gap: 16px; }
     .ring-sk__cap { display: grid; gap: 10px; }
     .ring-sk__stage { display: block; block-size: 230px; border-radius: 12px; }
@@ -390,13 +406,17 @@ export class Home {
    * education, certificates, awards, languages), so nothing the profile holds is missing from
    * Home. About is the opening's, Contact the footer's. A kind the owner made and hid stays hidden.
    */
-  readonly blocks = computed<SectionKind[]>(() => {
+  /** The owner's sections this reader is shown - visible, for this lens, on this face - in their order. */
+  private readonly shownSections = computed(() => {
     const lens = this.site.lens();
+    return this.site.sections()
+      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)) && this.site.onFace(s.faces));
+  });
+
+  readonly blocks = computed<SectionKind[]>(() => {
     const owned = this.site.sections();
     const made = new Set(owned.map(s => s.kind as SectionKind));
-    const kinds = owned
-      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)) && this.site.onFace(s.faces))
-      .map(s => s.kind as SectionKind);
+    const kinds = this.shownSections().map(s => s.kind as SectionKind);
     const order: SectionKind[] = ['Work', 'Experience', 'Education', 'Certificates', 'Awards', 'Skills', 'Languages', 'Testimonials'];
     const rank = (k: string) => order.indexOf(k as SectionKind);
     // A part the owner never made a section for takes its usual place among the ones they did.
@@ -412,14 +432,30 @@ export class Home {
   /** The parts the sheet draws as Home's profile bento, in the owner's order among the blocks. */
   private static readonly PROFILE: readonly SectionKind[] = ['Experience', 'Education', 'Certificates', 'Awards', 'Skills', 'Languages', 'Testimonials'];
 
-  readonly profileKinds = computed(() => this.blocks().filter(k => Home.PROFILE.includes(k)));
+  /** Whether a kind is drawn the sheet's way: it has a section with no design of its own, or none at all. */
+  private plain(kind: SectionKind): boolean {
+    const own = this.shownSections().filter(s => s.kind === kind);
+    return !own.length || own.some(s => !composedSection(s));
+  }
 
-  /** The blocks as Home draws them: the profile parts folded into one bento where the first of them stands. */
-  readonly homeBlocks = computed<(SectionKind | 'Profile')[]>(() => {
-    const out: (SectionKind | 'Profile')[] = [];
+  readonly profileKinds = computed(() => this.blocks().filter(k => Home.PROFILE.includes(k) && this.plain(k)));
+
+  /**
+   * The blocks as Home draws them, in the owner's order. A section the owner composed - a design
+   * of its own, or a Work band narrowed to some pieces - is drawn as composed, by the section host;
+   * the rest are the sheet's: the work on the ring, the profile parts folded into one bento where
+   * the first of them stands.
+   */
+  readonly homeBlocks = computed<HomeBlock[]>(() => {
+    const out: HomeBlock[] = [];
+    const add = (b: HomeBlock) => { if (!out.some(x => x.id === b.id)) out.push(b); };
     for (const k of this.blocks()) {
-      if (!Home.PROFILE.includes(k)) out.push(k);
-      else if (!out.includes('Profile')) out.push('Profile');
+      const own = this.shownSections().filter(s => s.kind === k);
+      const sheet: HomeBlock = k === 'Work' ? { id: 'work', draw: 'Work' }
+        : Home.PROFILE.includes(k) ? { id: 'profile', draw: 'Profile' }
+        : { id: 'kind-' + k, draw: 'Host', only: [k] };
+      if (!own.length) add(sheet);
+      for (const s of own) add(composedSection(s) ? { id: 'section-' + s.key, draw: 'Host', keys: [s.key] } : sheet);
     }
     return out;
   });

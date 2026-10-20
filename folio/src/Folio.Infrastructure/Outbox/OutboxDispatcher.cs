@@ -26,6 +26,11 @@ namespace Folio.Infrastructure.Outbox;
 /// <para>Only one dispatch runs at a time. There is one instance today, but a second - a restart
 /// overlapping a shutdown, a scaled deployment later - would have both reading the same pending
 /// rows and delivering each twice, which is two emails rather than one.</para>
+///
+/// <para>A full batch means more are waiting, and the next one is taken at once rather than after
+/// the poll interval. One batch a poll held a burst - an owner saving a layout part by part raises
+/// an event per part - in front of everything behind it: seven hundred cache evictions at twenty a
+/// poll kept a password reset waiting for over ten minutes.</para>
 /// </summary>
 public sealed class OutboxDispatcher : BackgroundService
 {
@@ -58,7 +63,7 @@ public sealed class OutboxDispatcher : BackgroundService
         {
             try
             {
-                await DispatchBatch(options, stoppingToken);
+                await Drain(options, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -76,19 +81,39 @@ public sealed class OutboxDispatcher : BackgroundService
         }
     }
 
-    private async Task DispatchBatch(OutboxOptions options, CancellationToken ct)
+    /// <summary>The most batches taken back to back before the poll interval is waited again.</summary>
+    internal const int MaxBatchesInARow = 50;
+
+    /// <summary>
+    /// Batch after batch while each comes back full - the queue is longer than a batch - up to
+    /// <see cref="MaxBatchesInARow"/>, so a handler that keeps a message eligible cannot spin the
+    /// loop. Returns how many messages were claimed in all.
+    /// </summary>
+    internal async Task<int> Drain(OutboxOptions options, CancellationToken ct)
+    {
+        var total = 0;
+        for (var i = 0; i < MaxBatchesInARow && !ct.IsCancellationRequested; i++)
+        {
+            var claimed = await DispatchBatch(options, ct);
+            total += claimed;
+            if (claimed < options.BatchSize) break;
+        }
+        return total;
+    }
+
+    private async Task<int> DispatchBatch(OutboxOptions options, CancellationToken ct)
     {
         // One dispatch at a time, whatever starts it. Two overlapping runs would read the same
         // pending rows and deliver each of them twice.
         if (!await OneAtATime.WaitAsync(TimeSpan.Zero, ct))
         {
             _logger.LogDebug("Outbox batch skipped: another dispatch is already running.");
-            return;
+            return 0;
         }
 
         try
         {
-            await Dispatch(options, ct);
+            return await Dispatch(options, ct);
         }
         finally
         {
@@ -128,7 +153,8 @@ public sealed class OutboxDispatcher : BackgroundService
         message.Payload = string.Empty;
     }
 
-    internal async Task Dispatch(OutboxOptions options, CancellationToken ct)
+    /// <summary>One batch: claimed, handled, saved. Returns how many messages it claimed.</summary>
+    internal async Task<int> Dispatch(OutboxOptions options, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FolioDbContext>();
@@ -178,7 +204,7 @@ public sealed class OutboxDispatcher : BackgroundService
         FolioMetrics.OutboxLagSeconds.Record(
             pending.Count == 0 ? 0 : Math.Max(0, (now - pending[0].OccurredAt).TotalSeconds));
 
-        if (pending.Count == 0) return;
+        if (pending.Count == 0) return 0;
 
         // Which handlers have already dealt with which of these messages. Read once for the
         // whole batch rather than per handler: without it, a message whose second handler threw
@@ -310,5 +336,7 @@ public sealed class OutboxDispatcher : BackgroundService
 
             await db.SaveChangesAsync(ct);
         }
+
+        return pending.Count;
     }
 }

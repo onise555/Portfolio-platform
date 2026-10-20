@@ -5,18 +5,20 @@
  * The heading stands above its content - the title (24/600) with the way onward at the other
  * end of the line - and the content takes the full width under it; no rail, nothing sticky, no
  * box around a section and none around each row: a hairline above the section and the space do
- * the separating. 56px between sections on a phone, 72 on a wide screen.
+ * the separating. 56px between sections on a phone, 72 on a wide screen. A page that frames a
+ * section itself (About's card) sets --section-rule and --section-top to give the rule and the
+ * space over to its frame.
  */
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   --section-head-gap: 20px;
   gap: var(--section-head-gap);
-  padding-block: 28px 0;
-  border-block-start: 1px solid var(--folio-border);
+  padding-block: var(--section-top, 28px) 0;
+  border-block-start: var(--section-rule, 1px solid var(--folio-border));
   scroll-margin-block-start: var(--folio-anchor-offset, calc(var(--folio-header-height) + var(--folio-space-4)));
 }
-@media (min-width: 960px) { :host { --section-head-gap: 24px; padding-block-start: 32px; } }
+@media (min-width: 960px) { :host { --section-head-gap: 24px; padding-block-start: var(--section-top, 32px); } }
 
 /* A section whose body wants the whole width - the wheel of work - is the same shape as the rest. */
 :host(.section--wide) { grid-template-columns: minmax(0, 1fr); gap: var(--section-head-gap); }

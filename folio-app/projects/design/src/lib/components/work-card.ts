@@ -23,6 +23,7 @@ let nextId = 0;
  *   --cover-ratio                                                              the picture's shape
  *   --card-fit                                                                 the picture's fit
  *   --card-media / --card-title / --card-summary / --card-tags / --card-meta    the slots (display)
+ *   --card-meta-line / --card-actions                                          the meta line, the way on
  *   --card-title-size                                                          the title's size
  *   --card-max (with --card-min on the grid)                                   the sizing
  * With no spec the card has no box at all: a picture with a small corner and the words beneath.
@@ -97,7 +98,8 @@ const GEOMETRY = `
   }
 
   .card__meta {
-    display: flex;
+    /* The line goes with its slot, so a card that keeps no meta has no empty line above its title. */
+    display: var(--card-meta-line, flex);
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 8px;
@@ -284,7 +286,7 @@ const GEOMETRY = `
     }
 
     .card__more {
-      display: inline-flex;
+      display: var(--card-actions, inline-flex);
       align-items: center;
       gap: 6px;
       margin-inline-start: auto;

@@ -78,13 +78,17 @@ export class CompositionStyles {
 export function specCss(cls: string, specs: SpecSet, at = '@media'): string {
   const scope = `.${cls}`;
   let css = '';
-  if (specs.style) css += styleCss(scope, specs.style);
+  // Doubled, as the layout's items are: a section's own frame (its padding, its rule) is one
+  // class deep, and the owner's style has to win over it whichever stylesheet came first.
+  if (specs.style) css += styleCss(scope + scope, specs.style);
   if (specs.layout) {
-    css += layoutCss(scope, specs.layout);
+    // The narrowest an item may be drawn: the card's own minimum when the owner set one.
+    const min = specs.card?.sizing?.minPx ?? ITEM_MIN;
+    css += layoutCss(scope, specs.layout, at, min);
     const overrides = [...(specs.layout.responsive ?? [])]
       .filter(o => BREAKPOINTS[o.breakpoint])
       .sort((a, b) => ORDER.indexOf(a.breakpoint) - ORDER.indexOf(b.breakpoint));
-    for (const o of overrides) css += `${at} (min-width:${BREAKPOINTS[o.breakpoint]}px){${layoutCss(scope, o.layout)}}`;
+    for (const o of overrides) css += `${at} (min-width:${BREAKPOINTS[o.breakpoint]}px){${layoutCss(scope, o.layout, at, min)}}`;
   }
   if (specs.card) css += cardCss(scope, specs.card);
   return css;
@@ -171,8 +175,28 @@ function gap(grid: GridSpec | null | undefined): string {
   return grid ? `${grid.gapPx}px` : 'var(--folio-space-4)';
 }
 
-/** One layout primitive, laid out on the scope's `.spec-items`. */
-export function layoutCss(scope: string, l: LayoutSpec): string {
+/** The gap in pixels, for a breakpoint's arithmetic: the token's 24 when the spec names none. */
+function gapPx(grid: GridSpec | null | undefined): number {
+  return grid ? grid.gapPx : 24;
+}
+
+/** The narrowest an item of a list is drawn when nothing says otherwise: two to a phone's row would be squeezed below it. */
+export const ITEM_MIN = 192;
+
+/**
+ * Columns that are never squeezed: as many as `cols`, each at least `min` wide - fewer when the
+ * list is narrower than that, down to one on a phone. Each track is at least the wider of `min`
+ * and a `cols`-th of the row, so a wide row has exactly `cols` and a narrow one as many as fit.
+ */
+function fitting(cols: number, gapCss: string, min: number): string {
+  return `repeat(auto-fit,minmax(min(max(${min}px,calc((100% - ${cols - 1} * ${gapCss}) / ${cols})),100%),1fr))`;
+}
+
+/**
+ * One layout primitive, laid out on the scope's `.spec-items`. `at` is the rule the breakpoints
+ * are written in, and `min` the narrowest an item is drawn where the primitive adapts to the width.
+ */
+export function layoutCss(scope: string, l: LayoutSpec, at = '@media', min = ITEM_MIN): string {
   // Doubled on purpose: a component's own list rule is two classes deep, and the owner's
   // layout has to win over it whichever stylesheet the head received first.
   const items = `${scope} .spec-items.spec-items`;
@@ -187,27 +211,34 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
 
     case 'Grid':
     case 'Orbit': {
-      // Orbit is the work section's own wheel; anywhere else it falls back to a grid.
+      // Orbit is the work section's own wheel; anywhere else it is a grid that fits the width.
       const cols = Math.max(1, g?.columns ?? 3);
-      const template = g?.autoFit
-        ? `repeat(auto-fit,minmax(min(calc((100% - ${cols - 1} * ${gap(g)}) / ${cols}),100%),1fr))`
-        : `repeat(${cols},minmax(0,1fr))`;
+      const adapts = l.primitive === 'Orbit' || !!g?.autoFit;
+      // "Fewer columns on narrow screens": each column at least `min` wide, so a phone gets one.
+      // Without it the owner's count holds at every width, a phone's included.
+      const template = adapts ? fitting(cols, gap(g), min) : `repeat(${cols},minmax(0,1fr))`;
       css += `${items}{display:grid;grid-template-columns:${template};gap:${gap(g)};grid-auto-flow:${g?.flowDense ? 'row dense' : 'row'}}`;
+      let spans = '';
       for (const r of g?.spanRules ?? []) {
         const ratio = r.aspect ? `;aspect-ratio:${r.aspect.width} / ${r.aspect.height};--cover-ratio:${r.aspect.width} / ${r.aspect.height}` : '';
-        css += `${child}:nth-child(${r.index + 1}){grid-column:span ${Math.min(r.columnSpan, cols)};grid-row:span ${r.rowSpan}${ratio}}`;
+        spans += `${child}:nth-child(${r.index + 1}){grid-column:span ${Math.min(r.columnSpan, cols)};grid-row:span ${r.rowSpan}${ratio}}`;
       }
+      // A larger item spans columns that a narrow grid of fewer columns does not have - it would
+      // add one past the edge - so on a grid that adapts it spans only once every column fits.
+      if (spans) css += adapts ? `${at} (min-width:${cols * min + (cols - 1) * gapPx(g) + 64}px){${spans}}` : spans;
       break;
     }
 
     case 'Masonry': {
+      // As many columns as the owner set, each at least `min` wide: a phone reads one.
       const cols = Math.max(1, g?.columns ?? 3);
-      css += `${items}{display:block;columns:${cols};column-gap:${gap(g)}}${child}{break-inside:avoid;margin-block-end:${gap(g)}}`;
+      css += `${items}{display:block;columns:${min}px ${cols};column-gap:${gap(g)}}${child}{break-inside:avoid;margin-block-end:${gap(g)}}`;
       break;
     }
 
     case 'Split':
-      css += `${items}{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${gap(g)};align-items:start}`;
+      // Two side by side where each has room for a line of reading, one above the other where not.
+      css += `${items}{display:grid;grid-template-columns:${fitting(2, gap(g), Math.max(min, 288))};gap:${gap(g)};align-items:start}`;
       break;
 
     case 'Carousel': {
@@ -279,6 +310,9 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
 
   // A sticky offset on any primitive pins the whole section under the header.
   if (l.sticky && l.primitive !== 'Sticky') css += `${scope}{position:sticky;top:${l.sticky.topOffsetPx}px}`;
+  // An item stretched to its row's tallest keeps its own lines together at the top: a short row of
+  // experience beside a long one spread its few lines over the height it was given.
+  css += `${child}{align-content:start}`;
   return css;
 }
 
@@ -308,10 +342,11 @@ function sceneLights(lights: readonly Schemas['SceneLightDto'][]): string | null
 export function cardCss(scope: string, c: CardSpec): string {
   const vars: string[] = [];
   switch (c.shell) {
-    case 'Flat': vars.push('--card-bg:var(--folio-surface)', '--card-border:0 solid transparent', '--card-shadow:none', '--card-backdrop:none'); break;
-    case 'Elevated': vars.push('--card-bg:var(--folio-surface)', '--card-border:0 solid transparent', `--card-shadow:${shadow(3)}`, '--card-backdrop:none'); break;
-    case 'Outlined': vars.push('--card-bg:transparent', '--card-border:1px solid var(--folio-border)', '--card-shadow:none', '--card-backdrop:none'); break;
-    case 'Glass': vars.push('--card-bg:var(--folio-panel)', '--card-border:1px solid var(--folio-border)', '--card-shadow:var(--folio-panel-edge)', '--card-backdrop:var(--folio-panel-blur)'); break;
+    // A framed card holds its picture and words off the frame by the 16px every card on the site keeps.
+    case 'Flat': vars.push('--card-bg:var(--folio-surface)', '--card-border:0 solid transparent', '--card-shadow:none', '--card-backdrop:none', '--card-pad:var(--folio-space-3)'); break;
+    case 'Elevated': vars.push('--card-bg:var(--folio-surface)', '--card-border:0 solid transparent', `--card-shadow:${shadow(3)}`, '--card-backdrop:none', '--card-pad:var(--folio-space-3)'); break;
+    case 'Outlined': vars.push('--card-bg:transparent', '--card-border:1px solid var(--folio-border)', '--card-shadow:none', '--card-backdrop:none', '--card-pad:var(--folio-space-3)'); break;
+    case 'Glass': vars.push('--card-bg:var(--folio-panel)', '--card-border:1px solid var(--folio-border)', '--card-shadow:var(--folio-panel-edge)', '--card-backdrop:var(--folio-panel-blur)', '--card-pad:var(--folio-space-3)'); break;
     case 'Bare': vars.push('--card-bg:transparent', '--card-border:0 solid transparent', '--card-shadow:none', '--card-backdrop:none', '--card-pad:0'); break;
   }
   if (c.aspect?.width && c.aspect.height) vars.push(`--cover-ratio:${c.aspect.width} / ${c.aspect.height}`);
@@ -327,8 +362,10 @@ export function cardCss(scope: string, c: CardSpec): string {
       `--card-media:${show('Media', 'block')}`,
       `--card-title:${show('Title', 'block')}`,
       `--card-summary:${show('Summary', 'block')}`,
-      `--card-tags:${show('Tags', 'inline')}`,
-      `--card-meta:${show('Meta', 'inline')}`
+      `--card-tags:${show('Tags', 'inline-flex')}`,
+      `--card-meta:${show('Meta', 'inline')}`,
+      `--card-meta-line:${show('Meta', 'flex')}`,
+      `--card-actions:${show('Actions', 'inline-flex')}`
     );
   }
   return `${scope}{${vars.join(';')}}` + itemCardCss(scope, c);

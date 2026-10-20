@@ -234,7 +234,9 @@ export function moved<T>(list: readonly T[], i: number, by: -1 | 1): T[] {
 // --- valid starting points ------------------------------------------------------------------
 // Each passes its domain factory as it stands, so "Set one" never produces a refusal.
 
-export const defaultGrid = (): GridSpec => ({ columns: 3, gapPx: 24, autoFit: false, flowDense: false, spanRules: [] });
+// Fewer columns on narrow screens from the start: a first grid that squeezes a phone into three
+// columns of 90px is a default nobody chose.
+export const defaultGrid = (): GridSpec => ({ columns: 3, gapPx: 24, autoFit: true, flowDense: false, spanRules: [] });
 export const defaultCarousel = (): CarouselSpec => ({
   axis: 'Horizontal', loop: false, snapAlign: 'Start', perspectivePx: 0, depth: 0,
   autoplayMs: null, dragInertia: 0.5, tiltDeg: 0, wheel: 'ScrollPage',
@@ -299,7 +301,7 @@ export const defaultStyle = (): StyleSpec => ({
 });
 
 export const defaultCard = (): CardSpec => ({
-  shell: 'Flat', aspect: { width: 4, height: 3 }, mediaFit: 'Cover', slots: ['Media', 'Title', 'Summary', 'Tags', 'Meta'],
+  shell: 'Flat', aspect: { width: 4, height: 3 }, mediaFit: 'Cover', slots: ['Media', 'Title', 'Summary', 'Tags', 'Meta', 'Actions'],
   sizing: { minPx: 240, maxPx: 480 }, enter: null, hover: null, press: null, titleFontStep: null
 });
 

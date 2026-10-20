@@ -14,7 +14,7 @@ import { CompositionStyles } from '../composition/composition';
 import { Media } from '../media/media';
 import { FACET, label, languageLabel } from '../sections/labels';
 import { Pager } from '../shell/pager';
-import { CODE_PANEL, CODE_PANEL_DARK } from './blocks';
+import { CODE_PANEL, CODE_PANEL_DARK, languageName } from './blocks';
 import { TPipe } from '../copy-pipe';
 import { copy } from '../copy';
 
@@ -56,10 +56,14 @@ const TRANSITION: Record<string, string> = {
   Cut: 'Cut', Dissolve: 'Dissolve', FadeIn: 'Fade in', FadeOut: 'Fade out', Wipe: 'Wipe', MatchCut: 'Match cut', SmashCut: 'Smash cut'
 };
 
-/** "12 min", or seconds under a minute. */
+/**
+ * "12 min" - and a piece under two minutes by the clock, "1:32", as the facts strip says it: 92
+ * seconds rounded to "2 min" in one place and "1:32" in the next read as two different films.
+ */
 function minutes(seconds: number): string {
-  const m = Math.round(seconds / 60);
-  return m < 1 ? `${seconds} s` : `${m} min`;
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 120) return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return `${Math.round(seconds / 60)} min`;
 }
 
 /** The facet's kind as the switch spells it, whatever case the wire used. */
@@ -232,9 +236,8 @@ export function codeStack(all: readonly Technology[], c: CodeFacet): TaxonomyChi
     <p><span class="k">{{ 'Status' | t }}</span>{{ status(p.status) }}</p>
     @if (p.platforms.length) { <p><span class="k">{{ 'Platforms' | t }}</span>{{ platforms(p.platforms) }}</p> }
     @if (p.inputs.length) { <p><span class="k">{{ 'Controls' | t }}</span>{{ inputs(p.inputs) }}</p> }
-    @if (p.playtime || p.buildSizeMb) {
-      <p class="small">@if (p.playtime) {{{ p.playtime }}}@if (p.playtime && p.buildSizeMb) {, }@if (p.buildSizeMb) {{{ '{n} MB to download' | t: { n: p.buildSizeMb } }}}</p>
-    }
+    @if (p.playtime) { <p><span class="k">{{ 'Playtime' | t }}</span>{{ p.playtime }}</p> }
+    @if (p.buildSizeMb) { <p><span class="k">{{ 'Download' | t }}</span>{{ p.buildSizeMb }} MB</p> }
     @if (p.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="p.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />{{ 'Play in the browser' | t }}</a> }
     @if (p.stores.length) {
       <div><span class="k">{{ 'Stores' | t }}</span><p class="links">@for (s of p.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
@@ -323,11 +326,11 @@ export class FacetGame {
       <section class="stage" id="systems" aria-labelledby="systems-title">
         <header class="stage__head">
           <h2 class="stage__title" id="systems-title">{{ 'Systems' | t }}</h2>
-          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? ('system' | t) : ('systems' | t) }}{{ ', each with the problem, the approach and the code' | t }}</p>
+          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? ('system' | t) : ('systems' | t) }}{{ (allShown() ? ', each with the problem, the approach and the code' : ', each with the problem and the approach') | t }}</p>
         </header>
         <ol class="systems">
           @for (s of ordered(); track s.order; let i = $index) {
-            <li class="system">
+            <li class="system" [class.system--told]="!clip(s) && !s.snippet">
               <div class="system__story">
                 <p class="system__n" aria-hidden="true">{{ i + 1 < 10 ? '0' + (i + 1) : i + 1 }}</p>
                 <h3 class="system__name">{{ s.name }}</h3>
@@ -343,10 +346,10 @@ export class FacetGame {
                   @if (s.snippet) {
                     <figure class="system__code">
                       <figcaption>
-                        <span class="system__lang">{{ s.language || 'Code' }}</span>
+                        <span class="system__lang">{{ lang(s.language) || ('Code' | t) }}</span>
                         @if (s.sourceUrl) { <a [href]="s.sourceUrl" rel="noopener" target="_blank">{{ 'The source' | t }}<folio-icon name="external" /></a> }
                       </figcaption>
-                      <pre tabindex="0" [attr.aria-label]="(s.language || 'Code') + ' for ' + s.name"><code>{{ trimmed(s.snippet) }}</code></pre>
+                      <pre tabindex="0" [attr.aria-label]="(lang(s.language) || ('Code' | t)) + ' - ' + s.name"><code>{{ trimmed(s.snippet) }}</code></pre>
                     </figure>
                   }
                 </div>
@@ -369,6 +372,8 @@ export class FacetGame {
     @media (min-width: 1024px) {
       .system { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--folio-space-5); }
       .system__story { position: sticky; inset-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+      .system--told { grid-template-columns: minmax(0, 1fr); }
+      .system--told .system__story { position: static; max-inline-size: 64ch; }
     }
     .system__story { display: grid; gap: var(--folio-space-3); align-content: start; }
     .system p { margin: 0; }
@@ -405,6 +410,10 @@ export class Systems {
   clip(s: SystemNote): MediaRef | null {
     return s.clip ?? (s.clipId ? this.media().get(s.clipId) ?? null : null);
   }
+  /** The snippet's language as its people write it: C#, not "csharp". */
+  lang(language: string | null | undefined): string { return languageName(language); }
+  /** Whether every system shows its code or a clip - the line under the title says "and the code" only then. */
+  readonly allShown = computed(() => this.ordered().every(s => !!s.snippet || !!this.clip(s)));
   /** A snippet without the blank lines around it, which a `<pre>` would draw as space. */
   trimmed(code: string): string {
     return code.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
@@ -936,7 +945,7 @@ export class FacetProvenance {
   modelLine(s: ProvenanceFacet['steps'][number]): string {
     const model = realModel(s.model) ? [s.model, s.modelVersion].filter(Boolean).join(' ') : '';
     const parts = [model];
-    if (s.iterations) parts.push(copy('{n} iterations').replace('{n}', String(s.iterations)));
+    if (s.iterations) parts.push(copy(s.iterations === 1 ? '{n} iteration' : '{n} iterations', undefined, { n: s.iterations }));
     if (s.isPublic && s.seed != null) parts.push(`seed ${s.seed}`);
     return parts.filter(Boolean).join(', ');
   }

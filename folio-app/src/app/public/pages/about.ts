@@ -11,6 +11,9 @@ import {
   AVAILABILITY, EMPLOYMENT, PROFICIENCY, SECTION_TITLES, SKILL_LEVEL, brandKey, employmentOf, label, orgBrand, orgLetters, paragraphs, period, socialName
 } from '../sections/labels';
 import { PageState } from './page-state';
+import { CompositionStyles } from '../composition/composition';
+import { FolioMotion } from '../composition/motion';
+import { SectionHost, composedSection } from '../sections/section-host';
 import { TPipe } from '../copy-pipe';
 import { copy } from '../copy';
 
@@ -40,10 +43,15 @@ function month(iso: string | null | undefined): string {
  * that prove it. Languages are chips. References are cards, three to a row. Contact closes.
  *
  * Every row carries the face's filter: the reader on the film face sees the film's history.
+ *
+ * That is each part as the design sheet draws it. A section the owner composed in the admin - a
+ * layout, a motion, a style or a card of its own - is drawn as composed instead, in the same card,
+ * by the section host and the composition engine; the About section's style and motion are the
+ * bio's, since About is this page's opening.
  */
 @Component({
   selector: 'folio-about',
-  imports: [RouterLink, NgTemplateOutlet, Icon, Brand, Media, PageState, TPipe],
+  imports: [RouterLink, NgTemplateOutlet, Icon, Brand, Media, PageState, SectionHost, FolioMotion, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -73,140 +81,147 @@ function month(iso: string | null | undefined): string {
 
         <div class="main">
           @if (bio().length) {
-            <div class="bio">
+            <div class="bio" [class]="bioClass()" [folioMotion]="aboutSection()?.motion" motionTarget="items">
               @for (para of bio(); track $index) { <p>{{ para }}</p> }
             </div>
           }
 
           @for (s of sections(); track s.kind) {
-            <section class="sec" [id]="s.id" [attr.aria-labelledby]="s.id + '-title'">
-              <header class="sec__h">
-                <h2 class="sec__title" [id]="s.id + '-title'">{{ s.title }}</h2>
-                @if (secMeta(s.kind); as m) { <span class="meta">{{ m }}</span> }
-                @if (s.kind === 'Testimonials') { <a class="sec__more" routerLink="/contact" [queryParams]="site.carried()">{{ 'Leave one' | t }} <folio-icon name="arrow" /></a> }
-              </header>
+            @if (s.keys.length) {
+              <div class="sec sec--composed" [attr.id]="s.sheet ? null : s.id">
+                <folio-section-host [portfolio]="p" density="full" [keys]="s.keys" />
+              </div>
+            }
+            @if (s.sheet) {
+              <section class="sec" [id]="s.id" [attr.aria-labelledby]="s.id + '-title'">
+                <header class="sec__h">
+                  <h2 class="sec__title" [id]="s.id + '-title'">{{ s.title }}</h2>
+                  @if (secMeta(s.kind); as m) { <span class="meta">{{ m }}</span> }
+                  @if (s.kind === 'Testimonials') { <a class="sec__more" routerLink="/contact" [queryParams]="site.carried()">{{ 'Leave one' | t }} <folio-icon name="arrow" /></a> }
+                </header>
 
-              @switch (s.kind) {
-                @case ('Experience') {
-                  <ol class="tl">
-                    @for (e of experience(); track $index) {
-                      <li class="tl__row">
-                        <span class="tl__date">{{ period(e.start, e.end) }}</span>
-                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.company, tech: e.mark }" />
-                        <div class="tl__body">
-                          <b>{{ e.role }}</b>
-                          <span class="tl__co">
-                            @if (e.companyUrl) { <a [href]="e.companyUrl" rel="noopener" target="_blank">{{ e.company }} <folio-icon class="ext" name="external" /></a> } @else { {{ e.company }} }
-                            @if (e.kind) { <span>{{ e.kind }}</span> }
-                            @if (e.location) { <span>{{ e.location }}</span> }
-                          </span>
-                          @if (e.summary) { <p>{{ e.summary }}</p> }
-                          @if (e.highlights.length) {
-                            <ul class="tl__points">@for (h of e.highlights; track $index) { <li>{{ h }}</li> }</ul>
-                          }
-                          @if (e.tools.length) {
-                            <p class="tl__tags" [attr.aria-label]="'Tools' | t">@for (t of e.tools; track t.id) { <span class="folio-tag">{{ t.name }}</span> }</p>
-                          }
+                @switch (s.kind) {
+                  @case ('Experience') {
+                    <ol class="tl">
+                      @for (e of experience(); track $index) {
+                        <li class="tl__row">
+                          <span class="tl__date">{{ period(e.start, e.end) }}</span>
+                          <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.company, tech: e.mark }" />
+                          <div class="tl__body">
+                            <b>{{ e.role }}</b>
+                            <span class="tl__co">
+                              @if (e.companyUrl) { <a [href]="e.companyUrl" rel="noopener" target="_blank">{{ e.company }} <folio-icon class="ext" name="external" /></a> } @else { {{ e.company }} }
+                              @if (e.kind) { <span>{{ e.kind }}</span> }
+                              @if (e.location) { <span>{{ e.location }}</span> }
+                            </span>
+                            @if (e.summary) { <p>{{ e.summary }}</p> }
+                            @if (e.highlights.length) {
+                              <ul class="tl__points">@for (h of e.highlights; track $index) { <li>{{ h }}</li> }</ul>
+                            }
+                            @if (e.tools.length) {
+                              <p class="tl__tags" [attr.aria-label]="'Tools' | t">@for (t of e.tools; track t.id) { <span class="folio-tag">{{ t.name }}</span> }</p>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  }
+                  @case ('Education') {
+                    <ol class="tl">
+                      @for (e of education(); track $index) {
+                        <li class="tl__row">
+                          <span class="tl__date">{{ period(e.start, e.end) }}</span>
+                          <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.institution }" />
+                          <div class="tl__body"><b>{{ e.program }}</b><span class="tl__co">{{ e.institution }}</span>@if (e.description) { <p>{{ e.description }}</p> }</div>
+                        </li>
+                      }
+                    </ol>
+                  }
+                  @case ('Certificates') {
+                    <ol class="tl">
+                      @for (c of certificates(); track $index) {
+                        <li class="tl__row">
+                          <span class="tl__date">{{ month(c.issuedOn) }}</span>
+                          <ng-container *ngTemplateOutlet="tile; context: { $implicit: c.image, name: c.issuer }" />
+                          <div class="tl__body">
+                            <b>@if (c.credentialUrl) { <a [href]="c.credentialUrl" rel="noopener" target="_blank">{{ c.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ c.title }} }</b>
+                            <span class="tl__co">{{ c.issuer }}@if (c.credentialId) { <span>{{ c.credentialId }}</span> }</span>
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  }
+                  @case ('Awards') {
+                    <ol class="tl">
+                      @for (a of site.facedAwards(); track $index) {
+                        <li class="tl__row">
+                          <span class="tl__date">{{ month(a.receivedOn) }}</span>
+                          <ng-container *ngTemplateOutlet="tile; context: { $implicit: null, name: a.issuer }" />
+                          <div class="tl__body">
+                            <b>@if (a.url) { <a [href]="a.url" rel="noopener" target="_blank">{{ a.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ a.title }} }</b>
+                            <span class="tl__co">{{ a.issuer }}@if (a.workTitle) { <span>{{ 'for' | t }} <a class="tl__lnk" [routerLink]="['/work', a.workSlug]" [queryParams]="site.carried()">{{ a.workTitle }} <folio-icon name="arrow" /></a></span> }</span>
+                            @if (a.note) { <p>{{ a.note }}</p> }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  }
+                  @case ('Skills') {
+                    <div class="skills">
+                      @for (g of skillGroups(); track g.label) {
+                        <div class="skills__group">
+                          <span class="meta">{{ g.label }}</span>
+                          <ul class="skills__grid">
+                            @for (s of g.items; track s.id) {
+                              <li class="skill">
+                                <folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />
+                                <span class="skill__words">
+                                  <b>{{ s.name }}</b>
+                                  <span class="skill__meta">{{ s.level }}@if (s.proof.length) { · @for (w of s.proof; track w.slug; let last = $last) {<a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a>@if (!last) {, }} }</span>
+                                </span>
+                              </li>
+                            }
+                          </ul>
                         </div>
-                      </li>
-                    }
-                  </ol>
-                }
-                @case ('Education') {
-                  <ol class="tl">
-                    @for (e of education(); track $index) {
-                      <li class="tl__row">
-                        <span class="tl__date">{{ period(e.start, e.end) }}</span>
-                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.institution }" />
-                        <div class="tl__body"><b>{{ e.program }}</b><span class="tl__co">{{ e.institution }}</span>@if (e.description) { <p>{{ e.description }}</p> }</div>
-                      </li>
-                    }
-                  </ol>
-                }
-                @case ('Certificates') {
-                  <ol class="tl">
-                    @for (c of certificates(); track $index) {
-                      <li class="tl__row">
-                        <span class="tl__date">{{ month(c.issuedOn) }}</span>
-                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: c.image, name: c.issuer }" />
-                        <div class="tl__body">
-                          <b>@if (c.credentialUrl) { <a [href]="c.credentialUrl" rel="noopener" target="_blank">{{ c.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ c.title }} }</b>
-                          <span class="tl__co">{{ c.issuer }}@if (c.credentialId) { <span>{{ c.credentialId }}</span> }</span>
-                        </div>
-                      </li>
-                    }
-                  </ol>
-                }
-                @case ('Awards') {
-                  <ol class="tl">
-                    @for (a of site.facedAwards(); track $index) {
-                      <li class="tl__row">
-                        <span class="tl__date">{{ month(a.receivedOn) }}</span>
-                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: null, name: a.issuer }" />
-                        <div class="tl__body">
-                          <b>@if (a.url) { <a [href]="a.url" rel="noopener" target="_blank">{{ a.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ a.title }} }</b>
-                          <span class="tl__co">{{ a.issuer }}@if (a.workTitle) { <span>{{ 'for' | t }} <a class="tl__lnk" [routerLink]="['/work', a.workSlug]" [queryParams]="site.carried()">{{ a.workTitle }} <folio-icon name="arrow" /></a></span> }</span>
-                          @if (a.note) { <p>{{ a.note }}</p> }
-                        </div>
-                      </li>
-                    }
-                  </ol>
-                }
-                @case ('Skills') {
-                  <div class="skills">
-                    @for (g of skillGroups(); track g.label) {
-                      <div class="skills__group">
-                        <span class="meta">{{ g.label }}</span>
-                        <ul class="skills__grid">
-                          @for (s of g.items; track s.id) {
-                            <li class="skill">
-                              <folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />
-                              <span class="skill__words">
-                                <b>{{ s.name }}</b>
-                                <span class="skill__meta">{{ s.level }}@if (s.proof.length) { · @for (w of s.proof; track w.slug; let last = $last) {<a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a>@if (!last) {, }} }</span>
-                              </span>
-                            </li>
+                      }
+                    </div>
+                  }
+                  @case ('Languages') {
+                    <ul class="langs">
+                      @for (l of p.languages; track l.name) { <li><span>{{ l.name }}</span><span class="meta">{{ proficiency(l.proficiency) }}</span></li> }
+                    </ul>
+                  }
+                  @case ('Testimonials') {
+                    <div class="refs">
+                      @for (r of site.testimonials(); track r.id) {
+                        <figure class="ref">
+                          <blockquote><p>{{ r.body }}</p></blockquote>
+                          <figcaption class="who">
+                            <span class="who__avatar" aria-hidden="true">{{ initials(r.authorName) }}</span>
+                            <span class="who__name"><b>{{ r.authorName }}</b><span>{{ r.authorContext }}@if (about(r.workItemId); as w) { · {{ 'about' | t }} <a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a> }</span></span>
+                          </figcaption>
+                        </figure>
+                      }
+                    </div>
+                  }
+                  @case ('Contact') {
+                    <div class="contact">
+                      @if (p.contact.email; as email) { <a class="contact__mail" [href]="'mailto:' + email">{{ email }}</a> }
+                      @if (socials().length) {
+                        <ul class="contact__social" [attr.aria-label]="'Elsewhere' | t">
+                          @for (s of socials(); track s.url) {
+                            <li><a class="contact__tile" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.name" [attr.title]="s.name">
+                              @if (s.brand) { <folio-brand [icon]="s.brand" [name]="s.name" /> } @else { <span class="tile tile--icon"><folio-icon name="external" /></span> }
+                            </a></li>
                           }
                         </ul>
-                      </div>
-                    }
-                  </div>
+                      }
+                      <a class="folio-button folio-button--primary" routerLink="/contact" [queryParams]="site.carried()">{{ 'Get in touch' | t }} <folio-icon name="arrow" /></a>
+                    </div>
+                  }
                 }
-                @case ('Languages') {
-                  <ul class="langs">
-                    @for (l of p.languages; track l.name) { <li><span>{{ l.name }}</span><span class="meta">{{ proficiency(l.proficiency) }}</span></li> }
-                  </ul>
-                }
-                @case ('Testimonials') {
-                  <div class="refs">
-                    @for (r of site.testimonials(); track r.id) {
-                      <figure class="ref">
-                        <blockquote><p>{{ r.body }}</p></blockquote>
-                        <figcaption class="who">
-                          <span class="who__avatar" aria-hidden="true">{{ initials(r.authorName) }}</span>
-                          <span class="who__name"><b>{{ r.authorName }}</b><span>{{ r.authorContext }}@if (about(r.workItemId); as w) { · {{ 'about' | t }} <a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a> }</span></span>
-                        </figcaption>
-                      </figure>
-                    }
-                  </div>
-                }
-                @case ('Contact') {
-                  <div class="contact">
-                    @if (p.contact.email; as email) { <a class="contact__mail" [href]="'mailto:' + email">{{ email }}</a> }
-                    @if (socials().length) {
-                      <ul class="contact__social" [attr.aria-label]="'Elsewhere' | t">
-                        @for (s of socials(); track s.url) {
-                          <li><a class="contact__tile" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.name" [attr.title]="s.name">
-                            @if (s.brand) { <folio-brand [icon]="s.brand" [name]="s.name" /> } @else { <span class="tile tile--icon"><folio-icon name="external" /></span> }
-                          </a></li>
-                        }
-                      </ul>
-                    }
-                    <a class="folio-button folio-button--primary" routerLink="/contact" [queryParams]="site.carried()">{{ 'Get in touch' | t }} <folio-icon name="arrow" /></a>
-                  </div>
-                }
-              }
-            </section>
+              </section>
+            }
           }
         </div>
       </div>
@@ -290,6 +305,8 @@ function month(iso: string | null | undefined): string {
     @media (max-width: 600px) { .bio { padding-block: 8px 4px; } .bio p { font-size: 1.125rem; } }
     /* A section: the sheet's .asec - 26/28 inside a hairline at 16 (20 at 14 on a phone). */
     .sec { display: grid; gap: 18px; padding: 26px 28px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); scroll-margin-block-start: calc(var(--folio-header-height) + 16px); min-inline-size: 0; }
+    /* A section the owner composed sits in the same card; inside it, the section's own top rule and space give way to the card's. */
+    .sec--composed { --section-rule: 0 solid transparent; --section-top: 0px; }
     @media (max-width: 600px) { .sec { padding: 20px; gap: 14px; border-radius: 14px; } }
     .sec__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
     .sec__title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
@@ -386,6 +403,7 @@ export class About {
   readonly site = inject(SiteStore);
   private readonly api = inject(PortfolioApi);
   private readonly seo = inject(SeoWriter);
+  private readonly styles = inject(CompositionStyles);
 
   period = period;
   month = month;
@@ -501,12 +519,10 @@ export class About {
   readonly sections = computed(() => {
     const p = this.site.portfolio();
     if (!p) return [];
-    const lens = this.site.lens();
     const owned = this.site.sections();
     const made = new Set(owned.map(s => s.kind));
-    const kinds = owned
-      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)) && this.site.onFace(s.faces))
-      .map(s => s.kind as SectionKind);
+    const shown = this.shownSections();
+    const kinds = shown.map(s => s.kind as SectionKind);
     // A part the owner never made a section for takes its usual place among the ones they did:
     // after the last owned section that comes before it in the profile's natural order.
     const list: SectionKind[] = [...new Set(kinds)];
@@ -516,12 +532,30 @@ export class About {
       list.splice(at + 1, 0, kind);
     }
     const all = list.filter((k): k is Kind => k !== 'Work' && k !== 'About');
-    return all.filter(k => this.has(k)).map(kind => ({
-      kind,
-      id: kind === 'Testimonials' ? 'references' : kind.toLowerCase(),
-      title: owned.find(s => s.kind === kind)?.title?.trim() || copy(SECTION_TITLES[kind])
-    }));
+    return all.filter(k => this.has(k)).map(kind => {
+      const own = shown.filter(s => s.kind === kind);
+      return {
+        kind,
+        id: kind === 'Testimonials' ? 'references' : kind.toLowerCase(),
+        title: owned.find(s => s.kind === kind)?.title?.trim() || copy(SECTION_TITLES[kind]),
+        // The sections of this kind the owner composed, drawn by the section host as composed...
+        keys: own.filter(composedSection).map(s => s.key),
+        // ...and whether the kind is also drawn the sheet's way: a section without a design, or none.
+        sheet: !own.length || own.some(s => !composedSection(s))
+      };
+    });
   });
+
+  /** The owner's sections this reader is shown - visible, for this lens, on this face - in their order. */
+  private readonly shownSections = computed(() => {
+    const lens = this.site.lens();
+    return this.site.sections()
+      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)) && this.site.onFace(s.faces));
+  });
+
+  /** The About section this reader is shown: its style and motion are the bio's, the page's opening words. */
+  readonly aboutSection = computed(() => this.shownSections().find(s => s.kind === 'About') ?? null);
+  readonly bioClass = computed(() => this.styles.classFor({ style: this.aboutSection()?.style }) ?? '');
 
   private has(kind: Kind): boolean {
     const p = this.site.portfolio();

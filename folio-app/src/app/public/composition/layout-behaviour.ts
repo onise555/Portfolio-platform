@@ -107,7 +107,9 @@ function activeLayout(l: LayoutSpec, width: number): LayoutSpec {
 
 /**
  * One element's behaviour, rebuilt whenever its width crosses a breakpoint, the motion preference
- * changes, or its list's items change (a page of testimonials, a filtered list).
+ * changes, its list's items change (a page of testimonials, a filtered list), or the list itself is
+ * replaced - a section drawn first as its loading outline and then as its items has a new list, and
+ * a carousel left on the outline's would have no controls on the real one.
  */
 class Behaviour {
   private teardown: (() => void)[] = [];
@@ -115,6 +117,8 @@ class Behaviour {
   private readonly box: HTMLElement | null;
   private active = '';
   private frame = 0;
+  /** The list the behaviour was last built on. */
+  private track: HTMLElement | null = null;
 
   constructor(private readonly scope: HTMLElement, readonly cls: string, private readonly specs: SpecSet, private readonly doc: Document) {
     const win = doc.defaultView!;
@@ -133,7 +137,22 @@ class Behaviour {
       ro.observe(this.box);
       this.queries.push(() => ro.disconnect());
     }
+    if (typeof MutationObserver !== 'undefined') {
+      // Rebuilt when the list is another element, or its items changed - not for what the behaviour
+      // itself adds beside the list (the controls) or what changes inside an item (a picture arriving).
+      const mo = new MutationObserver(records => {
+        if (this.findTrack() === this.track && !records.some(r => r.target === this.track)) return;
+        cancelAnimationFrame(this.frame);
+        this.frame = win.requestAnimationFrame(() => this.build());
+      });
+      mo.observe(scope, { childList: true, subtree: true });
+      this.queries.push(() => { mo.disconnect(); cancelAnimationFrame(this.frame); });
+    }
     this.build();
+  }
+
+  private findTrack(): HTMLElement | null {
+    return (this.scope.classList.contains('spec-items') ? this.scope : this.scope.querySelector('.spec-items')) as HTMLElement | null;
   }
 
   private width(): number { return this.box ? this.box.clientWidth : this.doc.defaultView!.innerWidth; }
@@ -153,7 +172,8 @@ class Behaviour {
   private build(): void {
     this.clear();
     const win = this.doc.defaultView!;
-    const track = (this.scope.classList.contains('spec-items') ? this.scope : this.scope.querySelector('.spec-items')) as HTMLElement | null;
+    const track = this.findTrack();
+    this.track = track;
     if (!track) return;
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.active = this.activeKey();
@@ -165,14 +185,6 @@ class Behaviour {
       else if (active.primitive === 'Scene3D' && !reduced) scene(this.scope, win, this.teardown);
     }
     this.cardMotions(track, reduced);
-    if (typeof MutationObserver !== 'undefined') {
-      const mo = new MutationObserver(() => {
-        cancelAnimationFrame(this.frame);
-        this.frame = win.requestAnimationFrame(() => this.build());
-      });
-      mo.observe(track, { childList: true });
-      this.teardown.push(() => { mo.disconnect(); cancelAnimationFrame(this.frame); });
-    }
   }
 
   /**
@@ -338,8 +350,11 @@ class Carousel {
     this.autoplay();
 
     if (typeof ResizeObserver !== 'undefined') {
+      // The strip, and each slide: a slide that grows once its picture or font arrives makes the
+      // strip scroll without the strip's own box changing, and the controls must then appear.
       const ro = new ResizeObserver(() => this.paint());
       ro.observe(track);
+      for (const el of Array.from(track.children)) ro.observe(el);
       teardown.push(() => ro.disconnect());
     }
     teardown.push(() => { if (this.timer) clearTimeout(this.timer); cancelAnimationFrame(this.frame); });

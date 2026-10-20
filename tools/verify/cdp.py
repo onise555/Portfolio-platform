@@ -179,8 +179,16 @@ class Chrome:
         except Exception:
             pass
         try:
-            self.proc.kill()
-            # The next Chrome on this port must not find this one still holding it.
-            self.proc.wait(timeout=10)
+            self.proc.wait(timeout=3)
         except Exception:
-            pass
+            # Chrome 155 on Windows outlives Browser.close and a TerminateProcess on its first
+            # process by over a minute, holding its port all that time; the tree goes at once.
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(self.proc.pid), '/T', '/F'], capture_output=True)
+            else:
+                self.proc.kill()
+            try:
+                # The next Chrome on this port must not find this one still holding it.
+                self.proc.wait(timeout=10)
+            except Exception:
+                pass
