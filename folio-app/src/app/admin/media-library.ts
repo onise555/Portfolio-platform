@@ -211,6 +211,7 @@ let nextKey = 1;
   styles: `
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
+      position: relative;
       display: inline-flex; align-items: center; gap: 8px; block-size: 36px; padding: 0 14px; border: 1px solid var(--folio-edge); border-radius: 999px;
       background: var(--folio-surface); color: var(--folio-text-muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
       transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
@@ -221,6 +222,8 @@ let nextKey = 1;
     .chip small { font-family: var(--folio-font-mono); font-size: 11px; color: inherit; opacity: 0.7; }
     .meta--full { color: var(--admin-danger); }
     .chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    /* Drawn at the sheet's 36, pressed at 44. */
+    .chip::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     @container admin-screen (max-width: 600px) { .bar .chips { grid-column: 1 / -1; } .chip { block-size: 34px; padding: 0 12px; font-size: 13.5px; } }
 
     /* The grid and the chosen file beside it: 7/12 and 5/12 when the screen has the room. */

@@ -557,7 +557,8 @@ const POLL_MS = 3000;
     .sw input:disabled + i { opacity: 0.5; }
     .sw input:disabled { cursor: progress; }
     .lnk--bad { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--admin-danger); cursor: pointer; }
-    .n-more > summary { cursor: pointer; }
+    .n-more > summary { position: relative; cursor: pointer; }
+    .n-more > summary::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
 
     /* The channels at a glance (the sheet, section 18). */
     .ch__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }

@@ -193,7 +193,7 @@ type Note = { text: string; bad: boolean };
           @if (shown().length) {
             <table class="table sl">
               <thead>
-                <tr><th>Label</th><th>Lens</th><th class="sl__hl">Highlighted</th><th class="num">Opens</th><th class="num">Expires</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+                <tr><th>Label</th><th>Lens</th><th class="sl__hl num">Highlighted</th><th class="num">Opens</th><th class="num">Expires</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
               </thead>
               <tbody>
                 @for (l of shown(); track l.id) {

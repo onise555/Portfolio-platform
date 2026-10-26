@@ -69,7 +69,7 @@ const SIZE = 50;
       </header>
       <folio-admin-tabs />
 
-      <div class="bar" role="search">
+      <div class="bar bar--grid" role="search">
         <input class="input" type="search" placeholder="Words in the title or summary" aria-label="Words in the title or summary"
                [value]="words()" (input)="words.set(text($event)); pageNumber.set(1)" maxlength="100" />
         @if (professions().length) {
@@ -165,6 +165,20 @@ const SIZE = 50;
     </div>
   `,
   styles: `
+    /* More choices than the sheet's row holds (face, state, kind, practice, tag): a grid of equal
+       columns rather than a row that wraps one select onto a line of its own. The count takes the
+       cells the last row leaves, at its end, so no row has a hole: the words two columns wide,
+       then four a row on a laptop (the count one cell) and three on a tablet (the count two). */
+    @container admin-screen (min-width: 601px) {
+      .bar--grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .bar--grid > input.input { grid-column: span 2; inline-size: 100%; }
+      .bar--grid > select.input { inline-size: 100%; min-inline-size: 0; }
+      .bar--grid > .meta { grid-column: span 2; justify-self: end; align-self: center; margin-inline-start: 0; text-align: end; }
+    }
+    @container admin-screen (min-width: 900px) {
+      .bar--grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .bar--grid > .meta { grid-column: auto; }
+    }
     .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .screen > .empty { display: grid; }
 

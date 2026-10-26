@@ -106,7 +106,8 @@ function noteOf(n: SchemaNode): string | null {
     .values { display: flex; flex-wrap: wrap; gap: var(--folio-space-1); }
     .values code { padding: 0 0.4em; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-1); background: var(--folio-bg); }
     .nested { padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); min-inline-size: 0; }
-    .nested summary { cursor: pointer; color: var(--folio-text-muted); }
+    .nested summary { position: relative; cursor: pointer; color: var(--folio-text-muted); }
+    .nested summary::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .nested[open] summary { margin-block-end: var(--folio-space-2); }
   `
 })

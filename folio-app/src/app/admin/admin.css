@@ -168,6 +168,22 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 .row { display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
 @container admin-screen (min-width: 640px) { .row--2 { grid-template-columns: 1fr 1fr; } }
 @container admin-screen (min-width: 880px) { .row--3 { grid-template-columns: 2fr 1fr 1fr; } }
+/* Fields side by side share their lines: the labels one row, the controls the next, a help or an
+   error under them. A label whose hint wrapped to a second line ("Title - empty uses the kind's
+   own") lowered its field below its neighbour's; on a subgrid both controls stand on one line.
+   The spacing is the field's own 7px, as margins, so a line nobody uses takes no room. */
+@container admin-screen (min-width: 640px) {
+  .row--2:has(> .field) { row-gap: 0; }
+  .row--2 > .field { grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+  .row--2 > .field > * + * { margin-block-start: 7px; }
+  .row--2 > :nth-child(n + 3) { margin-block-start: var(--folio-space-3); }
+}
+@container admin-screen (min-width: 880px) {
+  .row--3:has(> .field) { row-gap: 0; }
+  .row--3 > .field { grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+  .row--3 > .field > * + * { margin-block-start: 7px; }
+  .row--3 > :nth-child(n + 4) { margin-block-start: var(--folio-space-3); }
+}
 
 /* ---- checkbox, radio, switch ------------------------------------------------------------ */
 .check { display: inline-flex; align-items: center; gap: 10px; min-block-size: var(--admin-control); font-size: 0.9375rem; line-height: 1.35; color: var(--folio-text); cursor: pointer; }
@@ -246,7 +262,9 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 
 /* Small: 36 to the eye, 44 to the finger. A button inside a table row is small by default. */
 .button--small, .table .button { min-block-size: var(--admin-control-small); padding: 0 14px; font-size: 14px; border-radius: 9px; }
-.button--small::after, .table .button::after { content: ""; position: absolute; inset: -4px 0; }
+/* Drawn at 36 (the sheet's small button), pressed at 44: the tokens' inset is read against the
+   padding box, so the area is 44 border included - a fixed -4px left it at 42. A 44px button gets none. */
+.button::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
 .button--icon { inline-size: var(--admin-control); padding: 0; }
 
 /* An icon button (the sheet's .ibtn): 36 square, no edge of its own, the raised ground under
@@ -291,6 +309,9 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 .bar select.input { inline-size: auto; min-inline-size: 150px; }
 .bar .button { min-block-size: 38px; }
 .bar .meta { margin-inline-start: auto; }
+/* The sheet draws a toolbar's fields at 38 for a mouse; a field cannot carry a larger hit area of
+   its own, so under a finger they are drawn at 44, as the rail's rows are. */
+@media (pointer: coarse) { .bar .input, .bar .button { min-block-size: 44px; block-size: 44px; } }
 /* The sheet's meta face: a count, a size, a date - mono, spaced capitals, faint. */
 .meta { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
 /* A phone: the words across the screen, the choices two to a row under them. */
@@ -341,6 +362,9 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
 .table td:last-child:has(button, .button, .ibtn, folio-row-menu) { text-align: end; }
 .table a:not([class]) { font-weight: 600; }
 .table .num, .table [data-num] { text-align: end; font-family: var(--folio-font-mono); font-size: 12.5px; color: var(--folio-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A figures column's name stands over its figures, at the end. Said again for the head: a screen's
+   styles are scoped, every part of a selector gains an attribute, and "thead th" outweighs ".num". */
+.table thead th.num, .table thead th[data-num] { text-align: end; }
 .table td > small.note { display: inline-block; margin-block-start: 2px; font-size: 0.8125rem; }
 .table .actions { gap: 6px; justify-content: flex-end; }
 /*

@@ -318,7 +318,8 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
     .item { border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); }
     .item[open] { display: grid; gap: var(--folio-space-3); padding-block-end: var(--folio-space-3); }
     .item > :not(summary) { margin-inline: var(--folio-space-3); }
-    .item__head { display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-2); padding: var(--folio-space-2) var(--folio-space-3); cursor: pointer; font-size: var(--folio-step--1); font-weight: 500; }
+    .item__head { position: relative; display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-2); padding: var(--folio-space-2) var(--folio-space-3); cursor: pointer; font-size: var(--folio-step--1); font-weight: 500; }
+    .item__head::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .item__foot { display: grid; gap: var(--folio-space-2); }
     .pair { display: grid; gap: var(--folio-space-3); }
     .pair--head { display: none; }

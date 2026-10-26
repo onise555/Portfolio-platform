@@ -146,7 +146,8 @@ const CHANNELS: Record<string, { name: string; about: string; setup: string }> =
   styles: `
     .channels { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-3); }
     .channel__head { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; }
-    .setup > summary { cursor: pointer; font-size: var(--folio-step--1); color: var(--folio-text-muted); min-block-size: 32px; display: flex; align-items: center; }
+    .setup > summary { position: relative; cursor: pointer; font-size: var(--folio-step--1); color: var(--folio-text-muted); min-block-size: 32px; display: flex; align-items: center; }
+    .setup > summary::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .setup[open] { display: grid; gap: var(--folio-space-2); }
     .value { display: grid; gap: var(--folio-space-1) var(--folio-space-3); align-items: center; grid-template-columns: minmax(0, 1fr) auto; }
     .value .field__label { grid-column: 1 / -1; }

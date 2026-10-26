@@ -74,9 +74,23 @@ window.__folioAudit = (label) => {
   // a bar stuck to the bottom of the viewport (a save bar) lies over whatever scrolls under it by design
   const stickyBar = el => { for (let p = el; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.position === 'sticky' && cs.insetBlockEnd === '0px') return true; } return false; };
   const atomSel = 'a, button, h1, h2, h3, h4, p, img, video, input, select, textarea, label, li, dt, dd, figcaption, blockquote, .folio-chip, .folio-tag, folio-brand';
+  // The part of an element a reader can see: its box cut by every ancestor that clips (a list that
+  // scrolls inside its own box - the admin's rail - hides what lies past its edge, and that part
+  // lies over nothing). Null when nothing of it is left.
+  const shown = el => {
+    let r = el.getBoundingClientRect(), left = r.left, top = r.top, right = r.right, bottom = r.bottom;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = p.getBoundingClientRect();
+      left = Math.max(left, c.left); top = Math.max(top, c.top); right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
+      if (right <= left || bottom <= top) return null;
+    }
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
   const atoms = [...document.querySelectorAll(atomSel + ', span')]
     .filter(el => visible(el) && (el.tagName !== 'SPAN' || [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) && !el.closest(SCROLLERS) && !el.closest(OVERLAY) && !stickyBar(el))
-    .map(el => ({ el, r: el.getBoundingClientRect() })).filter(a => a.r.width > 2 && a.r.height > 2).sort((a, b) => a.r.top - b.r.top).slice(0, 1200);
+    .map(el => ({ el, r: shown(el) })).filter(a => a.r && a.r.width > 2 && a.r.height > 2).sort((a, b) => a.r.top - b.r.top).slice(0, 1200);
   const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
   let overlaps = 0;
   for (let i = 0; i < atoms.length; i++) {

@@ -297,7 +297,7 @@ let nextUid = 1;
     .lay__list { gap: 0; }
     .lay__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
     .lay__hl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-inline-size: 0; }
-    .lay__face { inline-size: auto; min-block-size: 34px; block-size: 34px; padding-block: 0; font-size: 14px; }
+    .lay__face { inline-size: auto; min-block-size: 36px; block-size: 36px; padding-block: 0; font-size: 14px; }
     .lay__row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); }
     .lay__row--on { box-shadow: inset 3px 0 0 var(--folio-accent); padding-inline-start: 8px; }
     .lay__row--off .lay__w b { color: var(--folio-text-muted); }
@@ -311,6 +311,8 @@ let nextUid = 1;
     .lay__tools .check { min-block-size: 32px; margin-inline-end: 6px; }
     .lay__add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block-start: 12px; border-block-start: 1px solid var(--folio-border); }
     .lay__add .input { inline-size: auto; min-block-size: 36px; block-size: 36px; }
+    /* Under a finger the list's selects are 44, as every field is; 36 is the sheet's for a mouse. */
+    @media (pointer: coarse) { .lay__add .input, .lay__face { min-block-size: 44px; block-size: 44px; } }
     @container admin-screen (max-width: 600px) {
       .lay__row { grid-template-columns: 36px minmax(0, 1fr); }
       .lay__n { display: none; }

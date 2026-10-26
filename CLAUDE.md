@@ -150,7 +150,35 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
-## Current state (2026-10-20) - read this first
+## Current state (2026-10-26) - read this first
+
+**The sheet's geometry, measured (2026-10-26).** The admin, sign-in and the controls against the v13
+sheet, value by value:
+- Palette: every colour the sheet names, 16 in each theme, equals its token (32 of 32). The two
+  deliberate departures stay: a field's edge is `--folio-control` (3:1 against the page, WCAG
+  1.4.11) where the sheet draws `--edge`, and a textarea reads at 1.5.
+- The rail keeps the sheet's 38px rows at every window height and scrolls under 960 (it was squeezed
+  to 32); its edge rows keep their hit areas inside the scroller.
+- Every admin button is drawn at the sheet's 36 or 44 and pressed at 44 (`.button::after` on the
+  hit tokens; a fixed -4px gave 42). Chips, tabs, summaries, the reveal eye, quiet links and a
+  colour well likewise. Fields cannot carry a hit area: the toolbar's 38 and the Layout list's 36
+  are 44 under `(pointer: coarse)`.
+- Fields side by side share their rows (subgrid in `.row--2`/`.row--3`): a label of two lines no
+  longer pushes its control below its neighbour's.
+- The Work list's five filters are a grid with no hole in any row at 1280 and 820; a figures
+  column's head stands at the end, over its figures (`thead th.num` - scoped styles had let
+  `thead th` win).
+- Tools: `deep-audit.js` reads a scroller's edge and an inline link through `<b>`, and no longer
+  takes a smaller count beside a heading for a second line; `live-audit.js` measures what a clipping
+  box leaves visible; `composition.py` reports a section with nothing drawn yet instead of stopping.
+- Measured after: the deep sweep (107 routes, both themes, 375/820/1280) went from 24/155/101
+  findings to the admin's fields at the sheet's 38/36 under a mouse and two rows of content-sized
+  buttons; `flows.py` 15/15, `composition.py` ok, `csp.py` 70 pages 0 findings, `elements.py`,
+  `cards.py` and `materials.py` differ only where named above, the production build is clean apart
+  from the `admin.css` budget, unit tests 2/2.
+- Found on the production check: Angular SSR renders only for the hosts in `NG_ALLOWED_HOSTS`; any
+  other `Host` silently falls back to the browser (no inlined theme, no JSON-LD). DEPLOYMENT.md §2
+  now says so; the local compose file already sets it.
 
 **The composition engine, end to end (2026-10-20).** What the Layout screen saves is now what the
 site shows; `tools/verify/composition.py` (31 cases at 375/820/1280, light and dark, reduced motion,

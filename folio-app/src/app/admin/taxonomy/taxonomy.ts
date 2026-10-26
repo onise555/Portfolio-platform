@@ -53,6 +53,7 @@ const TAB_LABELS: Record<KindKey, string> = {
   styles: `
     .tabs { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-1); border-block-end: 1px solid var(--folio-border); }
     .tabs__tab {
+      position: relative;
       display: inline-flex; align-items: center; gap: 6px;
       padding: var(--folio-space-2) var(--folio-space-3);
       margin-block-end: -1px;
@@ -63,6 +64,10 @@ const TAB_LABELS: Record<KindKey, string> = {
       font-weight: 500;
       white-space: nowrap;
     }
+    /* Drawn about 40 high on the hairline, pressed at 44 centred on it: the 2px underline lies
+       outside the padding box an inset is read against, so the area's end reaches 2px further. */
+    .tabs__tab::before { content: ""; position: absolute; inset-inline: 0;
+      inset-block-start: min(0px, calc((100% - 42px) / 2)); inset-block-end: min(-2px, calc((100% - 42px) / 2 - 2px)); }
     .tabs__tab small { font-family: var(--folio-font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--folio-text-faint); }
     .tabs__tab:hover { color: var(--folio-text); }
     .tabs__tab--on { color: var(--folio-text); border-block-end-color: var(--folio-text); }

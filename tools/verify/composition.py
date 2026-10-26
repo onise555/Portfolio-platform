@@ -108,11 +108,12 @@ MEASURE = r"""(async (key) => {
     host: { bg: cs.backgroundColor, bgImage: cs.backgroundImage !== 'none', padding: cs.paddingTop, radius: cs.borderTopLeftRadius,
             shadow: cs.boxShadow !== 'none', align: cs.textAlign, maxWidth: cs.maxWidth, fontSize: cs.fontSize, width: Math.round(hr.width),
             position: cs.position, top: cs.top },
-    items: items && { display: ics.display, cols: cols(ics.gridTemplateColumns), flow: ics.gridAutoFlow, direction: ics.flexDirection,
+    items: !items ? null : { display: ics.display, cols: cols(ics.gridTemplateColumns), flow: ics.gridAutoFlow, direction: ics.flexDirection,
             columnCount: ics.columnCount, columnWidth: ics.columnWidth, overflowX: ics.overflowX, overflowY: ics.overflowY, snap: ics.scrollSnapType,
             animation: ics.animationName, playState: ics.animationPlayState, perspective: ics.perspective, scrollable: items.scrollWidth - items.clientWidth,
             n: kids.length, colWidth: k0 ? Math.round(k0.getBoundingClientRect().width) : 0, width: items.clientWidth },
-    first: k0 && { position: kcs.position, top: kcs.top, transform: kcs.transform !== 'none', columnEnd: kcs.gridColumnEnd, snapAlign: kcs.scrollSnapAlign,
+    // null, not undefined, when no item is drawn yet: the key stays, and the check says what is wrong.
+    first: !k0 ? null : { position: kcs.position, top: kcs.top, transform: kcs.transform !== 'none', columnEnd: kcs.gridColumnEnd, snapAlign: kcs.scrollSnapAlign,
             animations: k0.getAnimations().length, opacity: kcs.opacity,
             moves: [...new Set(k0.getAnimations().flatMap(a => a.effect ? a.effect.getKeyframes().flatMap(f => Object.keys(f)) : []))]
                      .filter(k => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)),

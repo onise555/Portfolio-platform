@@ -344,7 +344,7 @@ export class ScaleEditor {
     .form { display: grid; gap: var(--folio-space-4); }
     .colours { display: grid; gap: var(--folio-space-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .colour { display: flex; gap: var(--folio-space-2); align-items: center; }
-    .colour__pick { inline-size: 40px; block-size: 40px; padding: 0; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: none; flex: none; cursor: pointer; }
+    .colour__pick { inline-size: 44px; block-size: 44px; padding: 0; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: none; flex: none; cursor: pointer; }
     .checks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .bad, .checks .bad { color: var(--folio-accent); }
     .input.bad { border-color: var(--folio-accent); }

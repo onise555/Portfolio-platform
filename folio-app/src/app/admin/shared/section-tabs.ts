@@ -32,6 +32,7 @@ import { AdminNav } from './nav';
       color: var(--folio-text-muted); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap;
       transition: color var(--folio-duration-small) var(--folio-ease);
     }
+    .tabs__tab::before { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .tabs__tab:first-child { padding-inline-start: 8px; }
     .tabs__tab small { font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
     .tabs__tab:hover { color: var(--folio-text-title); }

@@ -226,12 +226,26 @@ window.__deepAudit = (label) => {
   }
 
   // ---- hit areas
-  const hitAt = (el, x, y) => { if (x < 0 || y < 0 || x >= W || y >= innerHeight) return true; return document.elementsFromPoint(x, y).some(e => e === el || el.contains(e) || e.contains(el) && e.matches('label')); };
+  // A point past the window's edge, or past the edge of a list that scrolls in its own box (the
+  // admin's rail), lies where nothing is pressed until the list is scrolled: the control is not
+  // short of it. A box that merely hides its overflow is not this - a hit area it cuts is lost.
+  const scrolls = v => v === 'auto' || v === 'scroll';
+  const clipBox = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (scrolls(cs.overflowX) || scrolls(cs.overflowY)) return p.getBoundingClientRect(); } return null; };
+  const hitAt = (el, x, y) => {
+    if (x < 0 || y < 0 || x >= W || y >= innerHeight) return true;
+    const c = clipBox(el);
+    if (c && (x < c.left || x >= c.right || y < c.top || y >= c.bottom)) return true;
+    return document.elementsFromPoint(x, y).some(e => e === el || el.contains(e) || e.contains(el) && e.matches('label'));
+  };
   for (const el of document.querySelectorAll('a[href], button, [role="button"], [role="tab"], [role="switch"], input:not([type="hidden"]), select, textarea, summary')) {
     if (!visible(el) || el.closest(SCROLLERS)) continue;
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) continue;                       // measured where it can be pressed
-    const p = el.parentElement, inline = el.tagName === 'A' && p && /^(P|LI|DD|SPAN|EM|STRONG|SMALL|FIGCAPTION|BLOCKQUOTE|TD)$/.test(p.tagName) && (p.innerText || '').trim().length > (el.innerText || '').trim().length + 12;
+    // A link inside a sentence (WCAG 2.5.8's inline exception), through any wrapper that only sets
+    // its weight or slant: "<p>... <b><a>Folio</a></b> ...</p>" is read against the paragraph.
+    let p = el.parentElement;
+    while (p && /^(B|STRONG|EM|I|SMALL|SPAN)$/.test(p.tagName) && (p.innerText || '').trim() === (el.innerText || '').trim() && p.parentElement) p = p.parentElement;
+    const inline = el.tagName === 'A' && p && /^(P|LI|DD|SPAN|EM|STRONG|B|SMALL|FIGCAPTION|BLOCKQUOTE|TD)$/.test(p.tagName) && (p.innerText || '').trim().length > (el.innerText || '').trim().length + 12;
     if (inline) continue;
     const type = (el.getAttribute('type') || '').toLowerCase();
     if ((type === 'checkbox' || type === 'radio') && el.closest('label')) continue;   // the label is the target
@@ -255,10 +269,13 @@ window.__deepAudit = (label) => {
     // a badge that sits lower than the name is not a word left alone on a line.
     if (/flex|grid/.test(getComputedStyle(h).display)) continue;
     const range = document.createRange(); range.selectNodeContents(h);
-    const lines = [...range.getClientRects()].filter(x => x.width > 2);
-    const tops = [...new Set(lines.map(x => Math.round(x.top)))];
-    if (tops.length < 2) continue;
-    const last = lines.filter(x => Math.round(x.top) === tops[tops.length - 1]);
+    // A line is the rects that share its height: a count set smaller beside the name ("The rest of
+    // the work <em>4 pieces</em>") has a lower top on the same line, and is not a line of its own.
+    const rects = [...range.getClientRects()].filter(x => x.width > 2).sort((a, b) => a.top - b.top);
+    const rows = [];
+    for (const x of rects) { const row = rows[rows.length - 1]; if (row && x.top < row.bottom - 2) { row.items.push(x); row.bottom = Math.max(row.bottom, x.bottom); } else rows.push({ bottom: x.bottom, items: [x] }); }
+    if (rows.length < 2) continue;
+    const last = rows[rows.length - 1].items;
     const lw = last.reduce((s, x) => s + x.width, 0), hw = h.getBoundingClientRect().width;
     if (lw < hw * 0.18 && !/\s/.test(words(h).split(/\s+/).slice(-1)[0] || '')) add('widow', h, `last line ${Math.round(lw)} of ${Math.round(hw)}`);
   }

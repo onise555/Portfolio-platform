@@ -101,6 +101,13 @@ The site's server render talks to the API directly on `FOLIO_API_ORIGIN` (defaul
 `http://127.0.0.1:5133`) rather than through the proxy. The structured data it puts in the head
 names URLs by the origin it asked on, so the render swaps that internal origin for the reader's.
 
+The site renders only for the hosts it is told about: `NG_ALLOWED_HOSTS` (comma-separated; the
+local compose file sets it) and `NG_TRUST_PROXY_HEADERS` for the forwarded host and scheme. A
+`Host` it does not know is not refused today - the page falls back to rendering in the browser,
+with no server-rendered head (no theme inlined, no JSON-LD) and the first paint flipping - and a
+later Angular refuses it with a 400. So the proxy's host, or the public one if the proxy passes
+`Host` through, is in that list before the first deploy.
+
 ## 3. Database
 
 The application supports two providers today, selected by `Database:Provider`: `Sqlite` and
