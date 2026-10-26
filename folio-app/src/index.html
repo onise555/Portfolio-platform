@@ -13,10 +13,12 @@
   <link rel="sitemap" type="application/xml" title="Video sitemap" href="/video-sitemap.xml">
   <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt">
   <link rel="alternate" type="text/plain" title="llms-full.txt" href="/llms-full.txt">
-  <!-- The faces the design is set in, until they are self-hosted in /fonts (FRONTEND-DESIGN §5). -->
+  <!-- Geist is served from here (/fonts, typography.css) and the text face is fetched first; Noto
+       Sans Georgian still comes from Google Fonts, until it is self-hosted too (FRONTEND-DESIGN §5). -->
+  <link rel="preload" href="/fonts/geist-1.7.2.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Noto+Sans+Georgian:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400..700&display=swap">
 </head>
 <body>
   <!-- ngCspNonce: the server puts this response's nonce here (server.ts), and Angular then loads

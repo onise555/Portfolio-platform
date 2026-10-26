@@ -5,10 +5,12 @@ API what is stored - from inside the page, so the session cookie and the XSRF to
 Used by flows.py. Every helper raises Flop with a sentence when the page does not do what a
 person would expect, so a flow reads as the steps it takes.
 """
-import base64, hashlib, hmac, json, struct, time
+import base64, hashlib, hmac, json, os, struct, time
 from cdp import Chrome
 
-APP = 'http://localhost:4200'
+# The site the flows drive: the dev server, or FOLIO_APP - the production rehearsal at
+# https://127.0.0.1:8444 (rehearsal.mjs) is driven by the same flows.
+APP = os.environ.get('FOLIO_APP', 'http://localhost:4200').rstrip('/')
 
 
 class Flop(Exception):

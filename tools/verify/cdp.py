@@ -19,6 +19,9 @@ def _find_chrome():
 CHROME = _find_chrome()
 # Chromium refuses to start its sandbox as root, which is how a container runs it.
 _ROOT_FLAGS = ['--no-sandbox'] if os.name != 'nt' and hasattr(os, 'geteuid') and os.geteuid() == 0 else []
+# The production rehearsal's certificate is its own (rehearsal.mjs): accepted for that address only.
+if os.environ.get('FOLIO_APP', '').startswith('https://127.0.0.1'):
+    _ROOT_FLAGS = _ROOT_FLAGS + ['--ignore-certificate-errors']
 
 
 class WebSocket:

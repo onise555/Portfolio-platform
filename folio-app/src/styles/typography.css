@@ -6,31 +6,36 @@
  * picture without a quirk of its own competing with the work. Georgian - which Geist does not cover -
  * comes from Noto Sans Georgian on the same line at the same size, chosen per glyph.
  *
- * `local()` means a font already installed is used without a download; otherwise the same
- * families arrive from Google Fonts (index.html), named next in each stack, so the browser falls
- * through per glyph. A `url()` to /fonts would be a 404 on every page until the files are
- * self-hosted, so none is declared.
+ * `local()` means a font already installed is used without a download. Geist and Geist Mono are
+ * served from here (/fonts, the variable woff2 of the `geist` package 1.7.2, SIL OFL - the licence
+ * is beside them); the file name carries the version because /fonts is cached for a year. Noto
+ * Sans Georgian still arrives from Google Fonts (index.html), named next in the stack.
  */
 
 @font-face {
   font-family: "Folio Sans";
-  src: local("Geist");
+  src: local("Geist"), url("/fonts/geist-1.7.2.woff2") format("woff2");
   font-weight: 100 900;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212;
+  /* Everything but the Georgian blocks the next face takes: the file carries Latin, its extensions,
+     Cyrillic, arrows and the signs; a glyph it lacks falls to the next family in the stack. */
+  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Folio Sans";
   src: local("Noto Sans Georgian");
-  font-weight: 400 700;
+  /* The same weight range as the Geist face, though Noto draws 400-700: faces join into one family
+     by unicode-range only when their descriptors match. With 400 700 here a 600 heading chose this
+     face alone, and every Latin letter fell past Geist to the next family in the stack. */
+  font-weight: 100 900;
   unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Folio Mono";
-  src: local("Geist Mono");
+  src: local("Geist Mono"), url("/fonts/geist-mono-1.7.2.woff2") format("woff2");
   font-weight: 400 500;
   font-display: swap;
 }

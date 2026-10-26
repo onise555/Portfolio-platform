@@ -152,6 +152,31 @@ have rather than more code:
 
 ## Current state (2026-10-26) - read this first
 
+**Fonts, the case studies and the production rehearsal (2026-10-26, later).**
+- Geist and Geist Mono are served from `/fonts` (the `geist` package 1.7.2, SIL OFL, licence beside
+  them; the version is in the file name because static files are cached a year). Only Noto Sans
+  Georgian still comes from Google. Found on the way: the Georgian face of "Folio Sans" declared
+  `font-weight: 400 700` against Geist's `100 900`, and faces join by unicode-range only when their
+  descriptors match, so a 600 heading chose the Georgian face and every Latin letter fell to the next
+  family - it had been Google's "Geist" all along. Both faces now say `100 900`.
+- Case studies: a Split block shares its row with the prose beside it (three fifths to two, dense
+  flow) and takes the row when there is none - Signal Loss's shot stood at 60% with nothing to its
+  left; a game's buttons are one per address ("Play in the browser" when it runs on the Web, its
+  stores by name - Lantern Run offered Play and Live to one itch.io page); a phone's facts box
+  leaves no cell empty (dense, and an odd last fact takes its row); ranges read with the sheet's
+  " — ", "now" translated.
+- Home's Orbit had gone: a composition run that stopped inside a case left Grid + Outlined on the
+  Work band, and the next run took that as the owner's. Taken off through the owner API;
+  `composition.py` now puts the sections back after any case, and restores an unfinished run's
+  backup before it reads "before".
+- Production rehearsal without Docker (DEPLOYMENT.md 7a; Docker Desktop on this machine fails on
+  stale sockets, and its engine hangs under a two-image build): `dotnet ef` builds the schema on an
+  empty database, the API's preflight passes in Production, `first-run.py` sets the site up over
+  TLS through `tools/verify/rehearsal.mjs`, every response carries HSTS and the nonce CSP, the page
+  is server-rendered.
+- Hosting waits on the owner: a server (a VPS for the compose shape), a domain (Cloudflare,
+  passkeys and a trusted certificate all need one), then section 7 of DEPLOYMENT.md.
+
 **The sheet's geometry, measured (2026-10-26).** The admin, sign-in and the controls against the v13
 sheet, value by value:
 - Palette: every colour the sheet names, 16 in each theme, equals its token (32 of 32). The two
@@ -292,7 +317,7 @@ lens and language switches):
 4. Remaining frame checks: assistant on a phone, Home tablet + dark, About dark phone, the
    elements frames, sign-up (first run) and setup dark, messages (email/Telegram/SMS/push).
 5. `tools/verify/sweep.py 375 820 1280` - symmetry/overflow on every route, fix what it finds.
-6. Waiting on the owner: Geist self-hosting (needs permission to download), hosting and real
+6. Waiting on the owner: hosting (a server and a domain), Noto Sans Georgian self-hosted too, and real
    integration keys (`folio/scripts/test-integrations.ps1`, run by the owner), CI (Known gaps 1).
 
 ## Next work on the frontend

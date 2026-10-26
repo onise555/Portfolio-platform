@@ -245,6 +245,28 @@ Telegram and email switch on when `folio/secrets.local.env` exists - the integra
 it in the key format the API reads. The database starts empty: the development and verify
 databases are never read.
 
+**Without Docker.** When Docker Desktop will not run (on this machine it fails to start on a
+stale socket file under `%LOCALAPPDATA%\Docker\run` or `%LOCALAPPDATA%\docker-secrets-engine`
+after an unclean shutdown; moving the folder aside lets it start), the same shape runs on the
+machine's own runtimes, and was run that way on 2026-10-26:
+
+```
+dotnet ef database update --no-build --project folio/src/Folio.Migrations.Sqlite --startup-project folio/src/Folio.Api --connection "Data Source=<repo>/tools/verify/data/rehearsal/folio.db"
+```
+
+then the `folio-rehearsal-api` launch configuration (Production, that database, `KnownProxies`
+127.0.0.1) and `folio-rehearsal` (`tools/verify/rehearsal.mjs`: the production build of the site
+and a TLS proxy on `https://127.0.0.1:8444` with section 2's routing, certificate from `openssl`
+in the same git-ignored folder). The preflight passes, the migrations build the schema,
+`first-run.py` with `FOLIO_APP=https://127.0.0.1:8444` sets the site up over TLS, every response
+carries HSTS, the CSP with its nonce and the other headers, and the page is rendered on the server.
+
+The data-protection keys (`DataProtection:KeysPath`) are written unencrypted - the API logs "No
+XML encryptor configured" at start. On one host that is the usual posture: the volume's
+permissions are what protects them, and a backup holds them with the database. Encrypting them
+at rest (a certificate, `ProtectKeysWithCertificate`) is a change to make once there is a secret
+store to keep that certificate in.
+
 ## 8. Backups
 
 The database file and the media directory, together, as one snapshot - restoring one without the
@@ -268,8 +290,9 @@ schema the deploy changed.
 ## 10. What is still missing before this is a deployment rather than a plan
 
 - **A host.** Section 7, step 1. This is now the only thing genuinely in the way.
-- **No fonts.** `folio-app/public/fonts/` does not exist, so `typography.css` falls back to
-  `local()` and most visitors see Georgia and system-ui rather than the pair the design chose.
+- **One face from Google.** Geist and Geist Mono are served from `/fonts` (2026-10-26); Noto Sans
+  Georgian still loads from Google Fonts, so a Georgian page asks a third party for its letters,
+  and the CSP keeps `fonts.googleapis.com` and `fonts.gstatic.com` for it until it is self-hosted.
 - **Telemetry has nowhere to go.** OpenTelemetry is wired and exports only when an OTLP endpoint
   is configured. Until one is, traces and metrics are produced and dropped.
 

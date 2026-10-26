@@ -12,7 +12,7 @@ import { Media } from '../media/media';
 import { FACET, FACET_ICON, label, period, workKind, workKindKey } from '../sections/labels';
 import { BlockHost } from '../work/blocks';
 import {
-  FILM_FORMAT, FacetFilm, FacetGallery, FacetPanel, FacetProvenance, PRODUCTION_ROLE, Storyboard, Systems, TaxonomyChip,
+  FILM_FORMAT, FacetFilm, FacetGallery, FacetPanel, FacetProvenance, PRODUCTION_ROLE, STORE, Storyboard, Systems, TaxonomyChip,
   codeStack, facetKind, firstModel, toolChips
 } from '../work/facets';
 import { BoardsFacetDto, FacetBoards } from '../work/boards';
@@ -24,6 +24,12 @@ import { copy } from '../copy';
 
 /** A link the facts strip offers: where the work lives, plays or can be read. */
 interface FactLink { label: string; url: string; icon: IconName; primary: boolean }
+
+/** Two addresses for one page: the scheme's case, a "www." and a closing slash do not count. */
+function sameUrl(a: string, b: string): boolean {
+  const bare = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+  return bare(a) === bare(b);
+}
 
 /** One fact under the work: a word, a row of chips, or the links. */
 interface Fact { label: string; value?: string; chips?: string[]; links?: FactLink[] }
@@ -103,7 +109,7 @@ interface Stage { id: string; title: string; detail: string | null }
             <section class="facts" [attr.aria-label]="'At a glance' | t">
               <dl class="facts__list">
                 @for (f of facts(); track f.label) {
-                  <div class="fact" [class.fact--chips]="!!f.chips">
+                  <div class="fact" [class.fact--chips]="!!f.chips" [class.fact--lone]="f === loneFact()">
                     <dt>{{ f.label }}</dt>
                     <dd>
                       @if (f.chips) {
@@ -349,7 +355,9 @@ interface Stage { id: string; title: string; detail: string | null }
     .facts__list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 20px; align-items: start; margin: 0; }
     /* The stack takes two columns' room, so eight technologies wrap to two rows, not four. */
     @media (min-width: 601px) { .fact--chips { grid-column: span 2; } }
-    @media (max-width: 600px) { .facts__list { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .fact--chips { grid-column: 1 / -1; } }
+    /* A phone: two to a row, a row of chips across both. Dense, so the fact after the chips fills
+       the cell their row-wide span left beside the one before them ("Timeline" stood alone). */
+    @media (max-width: 600px) { .facts__list { grid-auto-flow: row dense; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .fact--chips, .fact--lone { grid-column: 1 / -1; } }
     .fact { display: grid; gap: 6px; align-content: start; min-inline-size: 0; }
     .fact dt { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
     .fact dd { margin: 0; font-size: 0.9375rem; line-height: 1.45; font-weight: 500; color: var(--folio-text-title); overflow-wrap: anywhere; }
@@ -605,21 +613,38 @@ export class CaseStudy {
     return { label: copy(code?.technologyIds.length ? 'Stack' : 'Made with'), chips: unique };
   });
 
-  /** Where the work lives: the game, the film, the live site, the source, the package. */
+  /**
+   * Where the work lives: the game, its stores, the film, the live site, the source, the package.
+   * One button an address: a game whose store page is also its playable build and its "live" site
+   * offered three buttons to one page. A game that runs on the web is played "in the browser", as
+   * the sheet names it.
+   */
   readonly links = computed<FactLink[]>(() => {
     const out: FactLink[] = [];
+    const add = (l: FactLink) => { if (!out.some(x => sameUrl(x.url, l.url))) out.push(l); };
     const code = this.facet('Code', 'code');
     const film = this.facet('Film', 'film');
     const game = this.facet('Game', 'game');
     const play = this.playable()?.playableUrl ?? game?.playableUrl ?? null;
-    if (play) out.push({ label: copy('Play'), url: play, icon: 'game', primary: true });
+    const web = (game?.platforms ?? []).includes('Web');
+    if (play) add({ label: copy(web ? 'Play in the browser' : 'Play'), url: play, icon: 'game', primary: true });
+    for (const s of game?.stores ?? []) add({ label: label(STORE, s.store), url: s.url, icon: 'external', primary: false });
     // The stage carries "Watch the film" when it shows the poster alone; the strip does otherwise.
     const watchOnStage = !!film && !film.videoId && !!film.posterId && !!film.externalUrl;
-    if (film?.externalUrl && !watchOnStage) out.push({ label: copy('Watch'), url: film.externalUrl, icon: 'play', primary: !play });
-    if (code?.liveUrl) out.push({ label: copy('Live'), url: code.liveUrl, icon: 'website', primary: !play && !film?.externalUrl });
-    if (code?.repositoryUrl) out.push({ label: copy('Source'), url: code.repositoryUrl, icon: /github\.com/i.test(code.repositoryUrl) ? 'github' : 'code', primary: false });
-    if (code?.packageUrl) out.push({ label: copy('Package'), url: code.packageUrl, icon: 'download', primary: false });
+    if (film?.externalUrl && !watchOnStage) add({ label: copy('Watch'), url: film.externalUrl, icon: 'play', primary: !play });
+    if (code?.liveUrl) add({ label: copy('Live'), url: code.liveUrl, icon: 'website', primary: !play && !film?.externalUrl });
+    if (code?.repositoryUrl) add({ label: copy('Source'), url: code.repositoryUrl, icon: /github\.com/i.test(code.repositoryUrl) ? 'github' : 'code', primary: false });
+    if (code?.packageUrl) add({ label: copy('Package'), url: code.packageUrl, icon: 'download', primary: false });
     return out;
+  });
+
+  /**
+   * On a phone the facts stand two to a row; with an odd number of them besides the chips, the last
+   * takes its row whole rather than leave the cell beside it empty.
+   */
+  readonly loneFact = computed<Fact | null>(() => {
+    const single = this.facts().filter(f => !f.chips);
+    return single.length % 2 === 1 ? single[single.length - 1] : null;
   });
 
   /** The piece's medium, which decides its facts and its ways in: "Film", "Game", "Code". */
@@ -692,13 +717,13 @@ export class CaseStudy {
     }, () => undefined);
   }
 
-  /** "July 2026 – now", "March 2023 – January 2024", or one month when it began and ended in it. */
+  /** "July 2026 — now", "March 2023 — January 2024" (the sheet's dash), or one month when it began and ended in it. */
   timeline(w: WorkItem): string {
     const month = (d: string) => formatDate(d, 'MMMM yyyy', 'en-US');
     const from = month(w.start);
-    if (!w.end) return `${from} – now`;
+    if (!w.end) return `${from} — ${copy('now')}`;
     const to = month(w.end);
-    return from === to ? from : `${from} – ${to}`;
+    return from === to ? from : `${from} — ${to}`;
   }
 
   /** A game's trailer, resolved through the piece's own media list; the stage opens on it. */

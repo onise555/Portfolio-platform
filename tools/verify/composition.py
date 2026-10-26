@@ -518,9 +518,13 @@ def run(names):
     r = Run()
     status = 'ok'
     try:
+        # A backup still here is a run that did not finish: what it left on the sections is not the
+        # owner's, and taking it as "before" would make it so. The backup goes back on first.
+        if os.path.exists(BACKUP):
+            r.reset(json.load(io.open(BACKUP, encoding='utf-8')))
+            r.out.append('a run that did not finish had left its design on: put back from the backup first')
         before = r.sections()
-        if not os.path.exists(BACKUP):
-            io.open(BACKUP, 'w', encoding='utf-8').write(json.dumps(before, indent=1))
+        io.open(BACKUP, 'w', encoding='utf-8').write(json.dumps(before, indent=1))
         r.out.append(f'{len(before)} sections before the run; the backup is {os.path.relpath(BACKUP, HERE)}')
         if not names or 'form' in names:
             try:
@@ -542,21 +546,26 @@ def run(names):
                 r.flag(name, '-', f'the owner API refused the design: {res["status"]} {json.dumps(res["body"])[:200]}')
                 continue
             line = []
-            for w in widths:
-                m = r.look(page, key, w, reduced=name.endswith('-reduced'), dark=name.endswith('-dark'))
-                if name.endswith('-dark') and r.visitor.js("document.documentElement.getAttribute('data-theme')") != 'dark':
-                    r.flag(name, w, 'the page is not dark though the reader chose the night')
-                designed = any(design.get(p) for p in ('layout', 'style', 'card'))
-                bad = common(m, w, designed) + ([] if m.get('missing') else check(m, w))
-                for b in bad:
-                    r.flag(name, w, b)
-                r.shot(f'{name}-{w}', m)
-                it = (m.get('items') or {})
-                line.append(f'{w}: {it.get("display")}' + (f' x{it.get("cols")}' if it.get('cols') else '') + f', {it.get("n")} items, narrowest {m.get("narrowest")}px'
-                            + (' - ' + '; '.join(bad) if bad else ''))
+            try:
+                for w in widths:
+                    m = r.look(page, key, w, reduced=name.endswith('-reduced'), dark=name.endswith('-dark'))
+                    if name.endswith('-dark') and r.visitor.js("document.documentElement.getAttribute('data-theme')") != 'dark':
+                        r.flag(name, w, 'the page is not dark though the reader chose the night')
+                    designed = any(design.get(p) for p in ('layout', 'style', 'card'))
+                    bad = common(m, w, designed) + ([] if m.get('missing') else check(m, w))
+                    for b in bad:
+                        r.flag(name, w, b)
+                    r.shot(f'{name}-{w}', m)
+                    it = (m.get('items') or {})
+                    line.append(f'{w}: {it.get("display")}' + (f' x{it.get("cols")}' if it.get('cols') else '') + f', {it.get("n")} items, narrowest {m.get("narrowest")}px'
+                                + (' - ' + '; '.join(bad) if bad else ''))
+            except Exception as e:  # a measurement that broke is this case's finding, not the run's end
+                r.flag(name, '-', f'the case broke: {type(e).__name__}: {e}')
+            finally:
+                # Back as it was before the next case, whatever happened: the added section goes,
+                # the design comes off - a case that stopped halfway once left its card on Home.
+                r.reset(before)
             r.out.append(f'**{name}** ({page} #{key}): ' + ' | '.join(line))
-            # Back as it was before the next case: the added section goes, the design comes off.
-            r.reset(before)
         after = r.sections()
         if [(s['key'], s['kind']) + tuple(bool(s.get(p)) for p in PARTS) for s in after] != [(s['key'], s['kind']) + tuple(bool(s.get(p)) for p in PARTS) for s in before]:
             r.problems.append('the sections are not as they were before the run')

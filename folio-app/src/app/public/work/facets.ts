@@ -37,7 +37,7 @@ const INPUT: Record<string, string> = { KeyboardMouse: 'Keyboard and mouse', Gam
 const STATUS: Record<string, string> = {
   Prototype: 'Prototype', GameJam: 'Game jam entry', Demo: 'Demo', EarlyAccess: 'Early access', Released: 'Released', Cancelled: 'Cancelled'
 };
-const STORE: Record<string, string> = {
+export const STORE: Record<string, string> = {
   Itch: 'itch.io', Steam: 'Steam', GooglePlay: 'Google Play', AppStore: 'App Store', GameJolt: 'Game Jolt', Epic: 'Epic Games Store', Other: 'Store'
 };
 export const FILM_FORMAT: Record<string, string> = {

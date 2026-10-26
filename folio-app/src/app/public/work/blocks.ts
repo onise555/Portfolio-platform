@@ -826,9 +826,11 @@ export class BlockEmbed {
  * means. A piece's `customLayout` lays the slots out instead of the reading column.
  *
  * The reading column: prose at the measure (66ch); a picture, code, a diagram, a comparison,
- * numbers and an embed at the body's width; Inset narrower; Split to one side; full bleed to the
- * page's edges on a phone (`--folio-gutter` is the page's side margin) and to the body's on a
- * desktop, where the rail stands beside it.
+ * numbers and an embed at the body's width; Inset narrower; full bleed to the page's edges on a
+ * phone (`--folio-gutter` is the page's side margin) and to the body's on a desktop, where the
+ * rail stands beside it. Split puts the block to one side of the prose next to it - three fifths
+ * to two, from a tablet up; with no prose beside it, it takes the row rather than leave half of
+ * it empty.
  */
 @Component({
   selector: 'folio-block-host',
@@ -837,10 +839,10 @@ export class BlockEmbed {
   host: { '[class]': 'layoutClass()' },
   template: `
     <div class="blocks spec-items" [class.blocks--composed]="!!layout()">
-      @for (b of shown(); track b.id ?? $index) {
+      @for (b of shown(); track b.id ?? $index; let i = $index) {
         <div class="slot"
              [id]="b.id ? 'block-' + b.id : null"
-             [class]="slotClass(b)"
+             [class]="slotClass(b, i)"
              [attr.data-emphasis]="b.style?.emphasis !== 'Normal' ? b.style?.emphasis : null"
              [folioMotion]="b.style?.motion">
           @switch (kind(b.type)) {
@@ -868,15 +870,22 @@ export class BlockEmbed {
     .slot--kind-Media:not(.slot--Wide):not(.slot--bleed) { max-inline-size: var(--folio-measure); }
     .slot--Inset { max-inline-size: calc(var(--folio-measure) - 6ch); margin-inline: auto; }
     .slot--SplitLeft, .slot--SplitRight { max-inline-size: none; }
+    /* A split and its prose share a row of five fifths: the block three, the words two, on the side
+       the variant names. Dense flow lets words that follow a SplitRight take the cells to its left;
+       every other slot spans the row, so nothing else can move into a gap. */
     @media (min-width: 768px) {
-      .slot--SplitLeft { inline-size: 60%; justify-self: start; }
-      .slot--SplitRight { inline-size: 60%; justify-self: end; }
+      .blocks:not(.blocks--composed):has(> .slot--pair) { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: row dense; }
+      .blocks:not(.blocks--composed):has(> .slot--pair) > .slot { grid-column: 1 / -1; }
+      .blocks:not(.blocks--composed) > .slot--pair-main.slot--SplitLeft { grid-column: 1 / 4; }
+      .blocks:not(.blocks--composed) > .slot--pair-main.slot--SplitRight { grid-column: 3 / 6; }
+      .blocks:not(.blocks--composed) > .slot--pair.slot--pair-end { grid-column: 4 / 6; align-self: center; }
+      .blocks:not(.blocks--composed) > .slot--pair.slot--pair-start { grid-column: 1 / 3; align-self: center; }
     }
     /* Full bleed runs to the page's edges on a phone and to the body's on a desktop. */
     .slot--bleed { max-inline-size: none; margin-inline: calc(-1 * var(--folio-gutter, var(--folio-space-4))); }
     @media (min-width: 1024px) { .slot--bleed { margin-inline: 0; } }
     /* Prose following prose is one passage: the paragraph rhythm, not a block's gap. */
-    .slot--kind-RichText + .slot--kind-RichText { margin-block-start: calc(-1 * var(--folio-space-3)); }
+    .slot--kind-RichText + .slot--kind-RichText:not(.slot--pair) { margin-block-start: calc(-1 * var(--folio-space-3)); }
     .blocks--composed .slot { max-inline-size: none; }
     .blocks__empty { color: var(--folio-text-muted); }
   `
@@ -901,10 +910,32 @@ export class BlockHost {
 
   kind = blockKind;
 
-  slotClass(b: Block): string {
+  /**
+   * Which slots stand side by side: a split block with the prose after it, else the prose before
+   * it, each paragraph used once. Keyed by the slot's place in `shown()`; none under a piece's own
+   * layout, which places every slot itself.
+   */
+  readonly pairs = computed(() => {
+    const out = new Map<number, string>();
+    if (this.layout()) return out;
+    const list = this.shown();
+    const split = (b: Block) => b.style?.variant === 'SplitLeft' || b.style?.variant === 'SplitRight';
+    const prose = (j: number) => j >= 0 && j < list.length && !out.has(j) && blockKind(list[j].type) === 'RichText' && !split(list[j]);
+    list.forEach((b, i) => {
+      if (!split(b) || out.has(i)) return;
+      const j = prose(i + 1) ? i + 1 : prose(i - 1) ? i - 1 : -1;
+      if (j < 0) return;
+      out.set(i, 'slot--pair slot--pair-main');
+      out.set(j, `slot--pair ${b.style?.variant === 'SplitLeft' ? 'slot--pair-end' : 'slot--pair-start'}`);
+    });
+    return out;
+  });
+
+  slotClass(b: Block, i: number): string {
     const s = b.style;
     return [
       'slot',
+      this.pairs().get(i) ?? '',
       `slot--kind-${blockKind(b.type)}`,
       s?.variant && s.variant !== 'Default' ? `slot--${s.variant}` : '',
       b.type === 'Media' && b.mediaLayout === 'Wide' ? 'slot--Wide' : '',

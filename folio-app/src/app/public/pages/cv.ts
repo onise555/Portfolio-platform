@@ -11,6 +11,7 @@ import { SeoWriter } from '../../core/site/seo';
 import { AVAILABILITY, PROFICIENCY, SOCIAL, employmentOf, label, period } from '../sections/labels';
 import { PageState } from './page-state';
 import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 const DEFAULT_PARTS = ['Summary', 'Experience', 'Projects', 'Education', 'Certificates', 'Skills', 'Languages', 'Awards'] as const;
 
@@ -392,15 +393,15 @@ export class CvPage {
     }
   }
 
-  /** A piece's period as the sheet's date column says it: "2023 – 2024", "2026 – now", "2026". */
+  /** A piece's period as the sheet's date column says it: "2023 — 2024", "2026 — now", "2026". */
   span(period: string | null | undefined): string {
     const years = (period ?? '').match(/\d{4}/g) ?? [];
     const open = /present|now/i.test(period ?? '');
     const first = years[0];
     const last = years[years.length - 1];
     if (!first) return '';
-    if (open) return `${first} – now`;
-    return first === last ? first : `${first} – ${last}`;
+    if (open) return `${first} — ${copy('now')}`;
+    return first === last ? first : `${first} — ${last}`;
   }
 
   availability(a: string): string { return label(AVAILABILITY, a); }

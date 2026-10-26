@@ -47,8 +47,8 @@ app.use((req, res, next) => {
  * script runs; Cloudflare's Turnstile for the contact forms. Styles stay open to inline ones: the
  * owner's theme is inlined server side and components carry style bindings, and a style cannot
  * run code. Frames: the two video players a block can embed, and Turnstile. Images from anywhere
- * over https, because a piece can show a picture by its address. Fonts from Google until Geist is
- * served from here (CLAUDE.md, Next 6).
+ * over https, because a piece can show a picture by its address. Geist is served from here; Google
+ * stays allowed for Noto Sans Georgian until it is too (CLAUDE.md, Next 6).
  */
 function contentPolicy(nonce: string, https: boolean): string {
   const dev = production ? '' : ' ws: wss: http://localhost:* http://127.0.0.1:*';
