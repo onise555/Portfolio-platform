@@ -165,6 +165,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
                   [eager]="first"
                   [publishedAt]="w.publishedAt ?? null"
                   [language]="w.primaryLanguage"
+                  [cta]="'Read the case study' | t"
                   [award]="awardFor(w)"
                   [lead]="first && work().length > 1"
                   [size]="first && work().length > 1 ? 'wide' : 'standard'"

@@ -245,9 +245,12 @@ export function layoutCss(scope: string, l: LayoutSpec, at = '@media', min = ITE
       const c = l.carousel;
       const vertical = c?.axis === 'Vertical';
       const snap = c?.snapAlign === 'Center' ? 'center' : c?.snapAlign === 'End' ? 'end' : 'start';
+      // A slide is never wider than 85% of the strip: the card's own minimum (its sizing) holds where
+      // there is room, and on a phone the next slide still shows at the edge instead of the first
+      // one running past it.
       css += vertical
         ? `${items}{display:grid;grid-template:none;grid-auto-flow:row;gap:${gap(g)};max-block-size:80vh;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory}`
-        : `${items}{display:grid;grid-template:none;grid-auto-flow:column;grid-auto-columns:minmax(var(--card-min,min(18rem,85%)),var(--card-max,1fr));gap:${gap(g)};overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-block:var(--folio-space-2)}`;
+        : `${items}{display:grid;grid-template:none;grid-auto-flow:column;grid-auto-columns:minmax(min(var(--card-min,18rem),85%),var(--card-max,1fr));gap:${gap(g)};overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-block:var(--folio-space-2)}`;
       css += `${child}{scroll-snap-align:${snap}}`;
       // The tilt and depth are motion as much as shape - the slides turn as they are reached - so a
       // reader who asked for less motion gets the flat strip.

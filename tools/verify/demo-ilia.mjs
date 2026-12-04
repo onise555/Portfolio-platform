@@ -327,7 +327,7 @@ const night = { background: '#0B0B0C', surface: '#141516', text: '#F2F2EE', mute
 const look = {
   light: night, dark: night,
   heading: { name: 'Space Grotesk', fallback: 'Sans' }, body: { name: 'Inter', fallback: 'Sans' },
-  typeScale: [17, 20, 25, 32, 40, 52], spacing: [4, 8, 16, 24, 40, 64, 104], radius: [0, 8, 20, 999],
+  typeScale: [17, 20, 25, 32, 40, 52], spacing: [4, 8, 16, 24, 40, 64, 104], radius: [0, 12, 28, 999],
   motion: { smallMs: 150, mediumMs: 300, largeMs: 500, easing: 'Standard', intensity: 'Standard' },
 };
 const themes = (await ilia.get(`/api/v1/portfolios/${portfolio}/themes`)).data ?? [];
@@ -337,28 +337,36 @@ else theme = idOf(await ilia.post(`/api/v1/portfolios/${portfolio}/themes`, { na
 await ilia.put(`/api/v1/portfolios/${portfolio}/theme`, { themeId: theme });
 log('Theme "Legion" made and applied.');
 
-// The layout: the work as Legion shows it, a grid of three outlined cards with the wide covers the
-// pictures are; the skills and references bands off, since the studio's site has neither.
+// The layout, Legion's and not the sheet's: the work as a slider of glass cards - two and a bit on
+// a laptop, one and the edge of the next on a phone - and the bio and the contact as rounded
+// panels on the surface colour. The skills and references bands are off: the studio's site has
+// neither. Every value here is one the Layout screen offers.
 const track = (property, from, to) => ({ property, durationMs: 400, delayMs: 0,
   keyframes: [{ at: 0, value: from, easing: { kind: 'Standard', bezier: null, spring: null } }, { at: 1, value: to, easing: null }] });
 const fade = { trigger: 'OnInView', tracks: [track('Opacity', 0, 1)], stagger: null, scroll: null, reducedMotionFallback: null };
-const rise = { trigger: 'OnInView', tracks: [track('Opacity', 0, 1), track('TranslateY', 16, 0)],
-  stagger: { stepMs: 60, from: 'First', order: 'Sequential' }, scroll: null, reducedMotionFallback: fade };
+const rise = { trigger: 'OnInView', tracks: [track('Opacity', 0, 1), track('TranslateY', 24, 0)],
+  stagger: { stepMs: 80, from: 'First', order: 'Sequential' }, scroll: null, reducedMotionFallback: fade };
+const panel = { tag: 'Section', fontStep: null, textRole: null, backgroundRole: 'Surface', paddingStep: 5, marginStep: null,
+  radiusStep: 2, shadowStep: null, maxWidthPx: null, align: null };
+const slider = {
+  primitive: 'Carousel', grid: null,
+  carousel: { axis: 'Horizontal', loop: false, snapAlign: 'Start', perspectivePx: 0, depth: 0, autoplayMs: null, dragInertia: 0.5,
+    tiltDeg: 0, wheel: 'ScrollPage', reflection: false, floorShadow: true, dimBack: 0.4, frontScale: 1.03 },
+  scene: null, sticky: null, responsive: [],
+};
+const glass = { shell: 'Glass', aspect: { width: 16, height: 9 }, mediaFit: 'Cover', slots: ['Media', 'Title', 'Summary', 'Meta', 'Actions'],
+  sizing: { minPx: 440, maxPx: 560 }, enter: null, hover: null, press: null, titleFontStep: 2 };
 const sections = ((await ilia.get(`/api/v1/portfolios/${portfolio}`)).data.content.sections).sort((a, b) => a.order - b.order);
 const KEEP = ['kind', 'key', 'order', 'isVisible', 'title', 'filter', 'lens', 'faces', 'layout', 'motion', 'style', 'card'];
 await ilia.put(`/api/v1/portfolios/${portfolio}/sections`, { sections: sections.map((s, order) => {
   const x = Object.fromEntries(KEEP.map(k => [k, s[k] ?? null]));
   x.order = order;
-  if (s.key === 'work') {
-    x.layout = { primitive: 'Grid', grid: { columns: 3, gapPx: 24, autoFit: true, flowDense: false, spanRules: [] }, carousel: null, scene: null, sticky: null, responsive: [] };
-    x.card = { shell: 'Outlined', aspect: { width: 16, height: 9 }, mediaFit: 'Cover', slots: ['Media', 'Title', 'Summary', 'Meta'],
-      sizing: { minPx: 260, maxPx: 520 }, enter: null, hover: null, press: null, titleFontStep: null };
-    x.motion = rise;
-  }
+  if (s.key === 'work') { x.layout = slider; x.card = glass; x.motion = rise; x.style = null; }
+  if (s.key === 'about' || s.key === 'contact') { x.style = panel; x.motion = rise; }
   if (s.key === 'skills' || s.key === 'testimonials') x.isVisible = false;
   return x;
 }) });
-log('Layout: the work in a grid of three outlined cards; skills and references off.');
+log('Layout: the work as a slider of glass cards, the bio and the contact as panels; skills and references off.');
 
 await ilia.post(`/api/v1/portfolios/${portfolio}/publish`, undefined, { expect: [200, 202, 204, 409] });
 log('Portfolio published. The site: the folio-app-ilia launch configuration, http://localhost:4201');

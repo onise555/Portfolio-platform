@@ -88,6 +88,7 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
                     [eager]="first"
                     [publishedAt]="item.publishedAt ?? null"
                     [language]="item.primaryLanguage"
+                    [cta]="'Read the case study' | t"
                     [folioMotion]="cardMotion()"
                     [style.view-transition-name]="'work-' + item.id" />
                 }
