@@ -1,4 +1,4 @@
-import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
+import { mergeApplicationConfig, ApplicationConfig, TransferState, inject } from '@angular/core';
 import { provideServerRendering, withRoutes } from '@angular/ssr';
 
 import { appConfig } from './app.config';
@@ -6,6 +6,7 @@ import { HttpBackend } from '@angular/common/http';
 import { SERVER_API_ORIGIN } from './core/api/api-origin';
 import { ServerApiBackend } from './core/api/server-backend';
 import { serverRoutes } from './app.routes.server';
+import { PORTFOLIO_SLUG, PORTFOLIO_SLUG_KEY, portfolioSlug } from './core/site/site';
 
 /**
  * Declared locally instead of pulling in @types/node: this file compiles with the application's
@@ -31,6 +32,12 @@ const serverConfig: ApplicationConfig = {
     // Requests stay relative, as in the browser, so the transfer cache matches them; the backend
     // sends each to the internal address (server-backend.ts). After withFetch's, so it wins.
     { provide: SERVER_API_ORIGIN, useValue: process?.env['FOLIO_API_ORIGIN'] ?? 'http://127.0.0.1:5133' },
+    // Which portfolio this site process shows (site.ts), passed on to the browser with the page.
+    { provide: PORTFOLIO_SLUG, useFactory: () => {
+      const slug = portfolioSlug(process?.env['FOLIO_PORTFOLIO']);
+      inject(TransferState).set(PORTFOLIO_SLUG_KEY, slug);
+      return slug;
+    } },
     ServerApiBackend,
     { provide: HttpBackend, useExisting: ServerApiBackend }
   ]

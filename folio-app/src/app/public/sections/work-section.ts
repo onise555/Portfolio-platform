@@ -11,6 +11,7 @@ import { ALL_FACES, LoadState, SiteStore } from '../../core/site/site';
 import { FolioMotion } from '../composition/motion';
 import { cardCover } from '../media/cover';
 import { FACET, WORK_HEADINGS, facetKinds, label, workMeta } from './labels';
+import { copy } from '../copy';
 import { HERO_SHOWS_LEAD } from './hero';
 import { WorkRows } from './work-rows';
 import { TPipe } from '../copy-pipe';
@@ -196,7 +197,8 @@ export class WorkSection {
   /** How many to show; by default six rows, every one fetched when composed. */
   readonly limit = input<number | null>(null);
 
-  readonly heading = computed(() => this.section().title ?? WORK_HEADINGS[this.site.lens()]);
+  /** The owner's title as written; the lens's own heading in the reader's language. */
+  readonly heading = computed(() => this.section().title ?? copy(WORK_HEADINGS[this.site.lens()], this.site.words()));
 
   /** The owner set the section to Orbit: its pieces on the ring, as Home opens its work. */
   readonly ring = computed(() => this.section().layout?.primitive === 'Orbit');

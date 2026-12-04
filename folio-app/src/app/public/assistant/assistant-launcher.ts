@@ -371,7 +371,7 @@ export class AssistantLauncher {
     this.open.set(true);
     this.problem.set(null);
     if (!this.restored) void this.restore();
-    const language = this.site.language() ?? 'en';
+    const language = this.site.words();
     if (this.openersLanguage !== language && this.site.slug) {
       this.openersLanguage = language;
       firstValueFrom(this.client.suggestions(this.site.slug, language)).then(

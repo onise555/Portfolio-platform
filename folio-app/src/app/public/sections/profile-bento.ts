@@ -212,7 +212,7 @@ export class ProfileBento {
   readonly experienceAll = computed(() =>
     this.has('Experience') ? this.portfolio().experience.filter(e => this.site.shows(e.disciplineIds)) : []);
   readonly experienceTotal = computed(() => this.experienceAll().length);
-  readonly experience = computed<Row[]>(() => (this.site.language(), this.experienceAll()).slice(0, 3).map((e, i) => ({
+  readonly experience = computed<Row[]>(() => (this.site.words(), this.experienceAll()).slice(0, 3).map((e, i) => ({
     key: 'e' + i, title: e.role, name: e.company,
     line: [e.company, employmentOf(e.type, e.company)].filter(Boolean).join(' · '),
     date: period(e.start, e.end),
@@ -222,7 +222,7 @@ export class ProfileBento {
 
   /** Education, certificates and awards in one card: the first of each the owner shows, then the rest up to three. */
   readonly record = computed<Row[]>(() => {
-    this.site.language();
+    this.site.words();
     const p = this.portfolio();
     const edu = this.has('Education') ? p.education.filter(e => this.site.shows(e.disciplineIds)).map((e, i) => ({
       key: 'd' + i, title: e.program, name: e.institution, line: e.institution, date: period(e.start, e.end),
@@ -235,7 +235,7 @@ export class ProfileBento {
     const awards = this.has('Awards') ? this.site.facedAwards().map((a, i) => ({
       // "Best Short · Tbilisi Shorts": the issuer after the title, unless the title already says it.
       key: 'a' + i, title: a.issuer && !a.title.toLowerCase().includes(a.issuer.toLowerCase()) ? `${a.title} · ${a.issuer}` : a.title, name: a.issuer,
-      line: [a.note, a.workTitle ? copy('for {title}', this.site.language() ?? 'en', { title: a.workTitle }) : null].filter(Boolean).join(' · '),
+      line: [a.note, a.workTitle ? copy('for {title}', this.site.words(), { title: a.workTitle }) : null].filter(Boolean).join(' · '),
       date: this.month(a.receivedOn), mark: null, brand: orgBrand(a.issuer), letters: orgLetters(a.issuer)
     })) : [];
     const first = [edu[0], certs[0], awards[0]].filter(Boolean) as Row[];
@@ -252,7 +252,7 @@ export class ProfileBento {
   });
 
   readonly languages = computed(() => {
-    this.site.language();
+    this.site.words();
     return this.has('Languages') ? this.portfolio().languages.map(l => ({ name: l.name, level: label(PROFICIENCY, l.proficiency) })) : [];
   });
 
@@ -264,7 +264,7 @@ export class ProfileBento {
     const f = this.site.testimonials().find(x => !!x.body);
     if (!f) return null;
     const piece = f.workItemId ? this.site.work().find(w => w.id === f.workItemId)?.title : null;
-    const role = [f.authorContext, piece ? copy('about {title}', this.site.language() ?? 'en', { title: piece }) : null].filter(Boolean).join(' · ');
+    const role = [f.authorContext, piece ? copy('about {title}', this.site.words(), { title: piece }) : null].filter(Boolean).join(' · ');
     return { body: f.body, name: f.authorName, role, initials: this.letters(f.authorName) };
   });
 }

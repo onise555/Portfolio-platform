@@ -505,10 +505,10 @@ export class ContactForms {
   /** "You may quote this on the site, with my name." - the name only when there is one to quote; in the reader's language. */
   readonly consentLabel = computed(() => {
     this.formValue();
-    this.site.language();
+    this.site.words();
     const named = !!this.note.controls.authorName.value.trim();
     const where = this.mode() === 'reference' ? 'You may show this on the site' : 'You may quote this on the site';
-    return copy(named ? `${where}, with my name.` : `${where}.`, this.site.language() ?? 'en');
+    return copy(named ? `${where}, with my name.` : `${where}.`, this.site.words());
   });
 
   /** A field says what is wrong once it has been left, or once a send was tried. */

@@ -27,7 +27,7 @@ import { TPipe } from '../copy-pipe';
   styleUrl: './section.css',
   template: `
     <header class="section__head">
-      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? (title | t) }}</h2>
     </header>
 
     <div class="section__body">

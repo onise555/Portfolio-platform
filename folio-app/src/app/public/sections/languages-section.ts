@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Language, PortfolioSection } from '../../core/api/models';
 import { PROFICIENCY, SECTION_TITLES, label } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Languages`. One compact line: "Georgian Native · English Professional", the name
@@ -9,12 +10,13 @@ import { PROFICIENCY, SECTION_TITLES, label } from './labels';
  */
 @Component({
   selector: 'folio-languages-section',
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'density() === "teaser"' },
   styleUrl: './section.css',
   template: `
     <header class="section__head">
-      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? (title | t) }}</h2>
     </header>
 
     <div class="section__body">

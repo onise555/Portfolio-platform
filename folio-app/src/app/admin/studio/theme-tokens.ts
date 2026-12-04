@@ -1,4 +1,4 @@
-import { motionScale } from 'design';
+import { WEB_FONTS, derivedVars, motionScale } from 'design';
 import { STUDIO_LIMITS, ThemeFont, ThemePalette, ThemePayload } from './studio-api';
 
 /**
@@ -74,6 +74,8 @@ export function previewVars(t: ThemePayload, dark: boolean): Record<string, stri
   const vars: Record<string, string> = {
     '--folio-bg': p.background, '--folio-surface': p.surface, '--folio-text': p.text,
     '--folio-text-muted': p.mutedText, '--folio-accent': p.accent, '--folio-border': p.border,
+    // The title ink, the grounds, the edges and the ink on the accent, worked out as the site does.
+    ...derivedVars(p),
     '--folio-font-display': fontStack(t.heading), '--folio-font-text': fontStack(t.body),
     '--folio-duration-small': `${Math.round(t.motion.smallMs * scale)}ms`,
     '--folio-duration-medium': `${Math.round(t.motion.mediumMs * scale)}ms`,
@@ -102,16 +104,19 @@ export function fontStack(f: ThemeFont): string {
 export interface FontChoice { name: string; fallback: 'Sans' | 'Serif' | 'Mono'; shipped: boolean }
 
 /**
- * The typefaces a theme can name and be sure of. The first three are the ones the site loads
- * (index.html and typography.css: Geist, Noto Sans Georgian, Geist Mono); the rest are installed
- * on nearly every computer and phone,
- * so they need no download. A family outside this list would silently fall back to its generic
- * family for most readers, which is why the editor offers a list rather than a text field.
+ * The typefaces a theme can name and be sure of. The first three are the ones the site ships
+ * (index.html and typography.css: Geist, Noto Sans Georgian, Geist Mono); the web fonts after
+ * them the site fetches from Google Fonts when a theme names one (design: WEB_FONTS); the rest
+ * are installed on nearly every computer and phone, so they need no download. A family outside
+ * this list would silently fall back to its generic family for most readers, which is why the
+ * editor offers a list rather than a text field.
  */
 export const FONT_CHOICES: readonly FontChoice[] = [
   { name: 'Geist', fallback: 'Sans', shipped: true },
   { name: 'Noto Sans Georgian', fallback: 'Sans', shipped: true },
   { name: 'Geist Mono', fallback: 'Mono', shipped: true },
+  // Fetched from Google Fonts by the site when a theme names one (design: WEB_FONTS).
+  ...WEB_FONTS.map(f => ({ ...f, shipped: true })),
   { name: 'Arial', fallback: 'Sans', shipped: false },
   { name: 'Helvetica', fallback: 'Sans', shipped: false },
   { name: 'Verdana', fallback: 'Sans', shipped: false },

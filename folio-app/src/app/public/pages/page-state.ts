@@ -290,7 +290,7 @@ export class PageState {
 
   /** In the reader's language; a sentence the API wrote and the dictionary does not know stays as written. */
   private say(text: string): string {
-    return copy(text, this.site.language() ?? 'en');
+    return copy(text, this.site.words());
   }
 
   again(): void {

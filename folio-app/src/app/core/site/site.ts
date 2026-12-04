@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, TransferState, computed, effect, inject, makeStateKey, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { ThemeApplier } from 'design';
@@ -12,13 +12,28 @@ import {
 import { leadFirst } from './lens';
 import { copyLanguage } from '../../public/copy';
 
+/** The portfolio a deployment shows when nothing names another. */
+export const DEFAULT_PORTFOLIO = 'onise';
+
+/** The slug the server render used, handed to the browser so both read the same portfolio. */
+export const PORTFOLIO_SLUG_KEY = makeStateKey<string>('folio.portfolio');
+
+/** A slug as the API writes one: lower-case letters, digits and hyphens. */
+export function portfolioSlug(value: string | null | undefined): string {
+  const slug = (value ?? '').trim().toLowerCase();
+  return /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(slug) ? slug : DEFAULT_PORTFOLIO;
+}
+
 /**
  * Which portfolio this deployment shows. One owner, one site: the slug is configuration, not a
- * route segment, so `/work/signal-loss` reads the way a link is written.
+ * route segment, so `/work/signal-loss` reads the way a link is written. The server reads it
+ * from `FOLIO_PORTFOLIO` (app.config.server.ts) and writes it into the transfer state; the
+ * browser reads it back from there, so a second site process for a second owner needs no build
+ * of its own. Without either it is the default.
  */
 export const PORTFOLIO_SLUG = new InjectionToken<string>('PORTFOLIO_SLUG', {
   providedIn: 'root',
-  factory: () => 'onise'
+  factory: () => portfolioSlug(inject(TransferState).get(PORTFOLIO_SLUG_KEY, DEFAULT_PORTFOLIO))
 });
 
 /** The query parameter that names a face: `/?as=game`. */
@@ -132,6 +147,14 @@ export class SiteStore {
 
   /** The language the profile was served in: the translation asked for, else the owner's. */
   readonly served = computed(() => this.portfolio()?.language || this.portfolio()?.defaultLocale || null);
+
+  /**
+   * The language the site's own words are in (public/copy.ts): the one in the address, else the
+   * owner's own, else English. The address without `?lang=` is the owner's language
+   * (`chooseLanguage`), so a portfolio written in Georgian speaks Georgian there too - reading only
+   * the address gave it English buttons and headings around Georgian content.
+   */
+  readonly words = computed(() => this.language() ?? this.portfolio()?.defaultLocale?.toLowerCase() ?? 'en');
 
   /**
    * Switch language. The address changes, so the choice is a link, the back button undoes it and
@@ -522,8 +545,8 @@ export class SiteStore {
   }
 
   constructor() {
-    // The chrome's words follow the language in the address (public/copy.ts).
-    effect(() => { copyLanguage.current = this.language() ?? 'en'; });
+    // The chrome's words follow the language in the address, else the owner's (public/copy.ts).
+    effect(() => { copyLanguage.current = this.words(); });
     effect(() => {
       const asked = asLens(this.param(LENS_PARAM));
       if (!asked || this.onCv()) return;

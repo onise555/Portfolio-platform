@@ -51,6 +51,7 @@ export const KA: Record<string, string> = {
   'The link may be old, or the piece was taken down. The work is still where it was.': 'ბმული შეიძლება ძველია, ან ნამუშევარი მოხსნილია. ნამუშევრები ისევ თავის ადგილზეა.',
   'Get in touch': 'დამიკავშირდით',
   'Selected work': 'რჩეული ნამუშევრები',
+  'Who I am': 'ვინ ვარ',
   'All': 'ყველა',
   'All work': 'ყველა ნამუშევარი',
   'Show': 'ჩვენება',

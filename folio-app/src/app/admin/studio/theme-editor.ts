@@ -1,6 +1,7 @@
-import { DecimalPipe } from '@angular/common';
+import { DOCUMENT, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { WEB_FONTS, loadWebFonts } from 'design';
 import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -470,6 +471,8 @@ export class ThemeEditor {
   private readonly crumbs = inject(AdminCrumb);
 
   constructor() {
+    // The web fonts the list offers, so each option's sample is drawn in its own face.
+    loadWebFonts(inject(DOCUMENT), WEB_FONTS.map(f => f.name), 'folio-editor-fonts');
     effect(() => this.crumbs.set(this.isNew() ? null : this.name()));
     effect(() => {
       const id = this.id();

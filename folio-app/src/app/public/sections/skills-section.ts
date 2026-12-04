@@ -28,7 +28,7 @@ const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficien
   styleUrl: './section.css',
   template: `
     <header class="section__head">
-      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? (title | t) }}</h2>
     </header>
 
     <div class="section__body">

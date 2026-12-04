@@ -34,7 +34,7 @@ import { TPipe } from '../copy-pipe';
   template: `
     @if (teaser()) {
       <header class="section__head">
-        <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title() }}</h2>
+        <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? (title() | t) }}</h2>
       </header>
       <div class="section__body">
         @for (p of shown(); track $index) { <p class="about__paragraph">{{ p }}</p> }
@@ -50,7 +50,7 @@ import { TPipe } from '../copy-pipe';
         </div>
       }
       <div class="about__words">
-        <h2 class="section__heading about__heading" [id]="'section-' + section().key">{{ section().title ?? title() }}</h2>
+        <h2 class="section__heading about__heading" [id]="'section-' + section().key">{{ section().title ?? (title() | t) }}</h2>
         @if (availability() || portfolio().location) {
           <p class="about__status">
             @if (availability(); as av) {
