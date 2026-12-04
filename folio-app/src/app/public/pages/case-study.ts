@@ -871,7 +871,7 @@ export class CaseStudy {
       const w = this.item();
       const p = this.site.portfolio();
       if (!w || !p) return;
-      this.seo.write(w.seo, { title: `${w.title} – ${p.fullName}`, description: w.summary, image: this.shareImage() }, this.mediaById());
+      this.seo.write(w.seo, { title: `${w.title} – ${p.fullName}`, description: w.summary, image: this.shareImage(), type: 'article' }, this.mediaById());
       this.seo.noindex(this.token() !== null);
       // The piece knows which languages it exists in; the shell writes the alternates from this.
       this.site.pageLanguages.set({

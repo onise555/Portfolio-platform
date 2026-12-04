@@ -168,6 +168,22 @@
         "tools/verify/rehearsal.mjs"
       ],
       "port": 8444
+    },
+    {
+      "name": "folio-live",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/verify/live.mjs"
+      ],
+      "port": 8446,
+      "autoPort": false
+    },
+    {
+      "name": "folio-tunnel",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/verify/tunnel.mjs"
+      ]
     }
   ]
 }

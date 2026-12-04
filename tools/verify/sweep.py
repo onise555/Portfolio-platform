@@ -6,7 +6,7 @@ import io, json, os, sys, time
 from cdp import Chrome
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = 'http://localhost:4200'
+APP = os.environ.get('FOLIO_APP', 'http://localhost:4200').rstrip('/')  # as ui.py: the dev server, or the rehearsal or live site
 HARNESS = io.open(os.path.join(HERE, 'live-audit.js'), encoding='utf-8').read()
 FILTER = """
 if (!window.__rawAudit) window.__rawAudit = window.__folioAudit;

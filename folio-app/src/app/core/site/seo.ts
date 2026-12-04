@@ -12,8 +12,16 @@ import { MediaRef, PublicSite, Seo } from '../api/models';
  * og:image resolved through the response's own media list, else the page's own picture); `<html lang>` from the language a
  * page was served in; an hreflang alternate per language the page really exists in; and from
  * `PublicSiteDto` the fallback title and description, og:site_name, the favicon, the default
- * og:image, the robots policy with the indexing switch, and the canonical host.
+ * og:image, the robots policy with the indexing switch, and the canonical host. The share card
+ * says what it is (og:type, a piece being an article), where it lives (og:url, the canonical
+ * address), in which language (og:locale) and how large X should draw it (twitter:card).
  */
+/** Open Graph's locale is language_TERRITORY: "en_US", "ka_GE". */
+function ogLocale(code: string): string {
+  const known: Record<string, string> = { en: 'en_US', ka: 'ka_GE', ru: 'ru_RU', de: 'de_DE', fr: 'fr_FR' };
+  return known[code] ?? code;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SeoWriter {
   private readonly title = inject(Title);
@@ -41,7 +49,7 @@ export class SeoWriter {
    */
   write(
     seo: Seo | null | undefined,
-    fallback: { title: string; description?: string | null; home?: boolean; image?: MediaRef | null },
+    fallback: { title: string; description?: string | null; home?: boolean; image?: MediaRef | null; type?: 'website' | 'article' | 'profile' },
     media?: ReadonlyMap<string, MediaRef>
   ): void {
     const s = this.settings;
@@ -52,6 +60,7 @@ export class SeoWriter {
     this.meta.updateTag({ name: 'description', content: description });
     this.meta.updateTag({ property: 'og:title', content: title });
     this.meta.updateTag({ property: 'og:description', content: description });
+    this.meta.updateTag({ property: 'og:type', content: fallback.type ?? 'website' });
 
     // The page's own og:image, else the page's own picture - a piece's cover, the owner's
     // portrait - and only then the site's default: a link to a film should preview the film.
@@ -69,6 +78,8 @@ export class SeoWriter {
     } else {
       for (const p of ['og:image', 'og:image:width', 'og:image:height', 'og:image:alt']) this.meta.removeTag(`property='${p}'`);
     }
+    // X reads the og: tags for the words and the picture, and this one for the card's size.
+    this.meta.updateTag({ name: 'twitter:card', content: image ? 'summary_large_image' : 'summary' });
   }
 
   language(locale: string | null | undefined): void {
@@ -94,6 +105,12 @@ export class SeoWriter {
     const at = (code: string | null) => this.absolute(code && code !== own ? `${path}?lang=${encodeURIComponent(code)}` : path);
 
     this.link('canonical', at(served));
+    // The share card names the same address, and the language the page was served in.
+    this.meta.updateTag({ property: 'og:url', content: at(served) });
+    const shown = served ?? own ?? 'en';
+    this.meta.updateTag({ property: 'og:locale', content: ogLocale(shown) });
+    for (const el of Array.from(this.document.head.querySelectorAll('meta[property="og:locale:alternate"]'))) el.remove();
+    for (const code of languages) if (code !== shown) this.meta.addTag({ property: 'og:locale:alternate', content: ogLocale(code) });
     if (languages.length < 2) return;
     for (const code of languages) this.alternate(code, at(code));
     this.alternate('x-default', at(own));
