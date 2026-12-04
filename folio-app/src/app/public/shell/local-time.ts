@@ -35,7 +35,7 @@ export class LocalTime {
   readonly offset = input(true);
   /** "now" after the time - Contact's fact reads "Tbilisi · 14:32 now". */
   readonly withNow = input(false, { alias: 'now' });
-  readonly nowWord = computed(() => (this.site.language() === 'ka' ? 'ახლა' : 'now'));
+  readonly nowWord = computed(() => (this.site.words() === 'ka' ? 'ახლა' : 'now'));
 
   readonly city = computed(() => (this.site.portfolio()?.location ?? '').split(',')[0].trim() || null);
 
