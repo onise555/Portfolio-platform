@@ -62,9 +62,12 @@ public sealed class CvRequestedNotificationHandler : NotificationHandler, IRedac
             NotificationKind.CvRequested,
             Urgency.Normal,
             new Text("Somebody asked for your CV", "ვიღაცამ თქვენი CV მოითხოვა"),
+            // The Georgian names the person after a label, as the feedback notice does ("კონტაქტი:"),
+            // so no case ending is hung on a name and an address ("Lena R. (lena@...)-მ") and the
+            // subject's words are not said twice.
             new Text(
                 $"{who} requested your CV and has been sent a link to it.{because.For("en")}",
-                $"{who}-მ თქვენი CV მოითხოვა და ბმული გაეგზავნა.{because.For("ka")}"),
+                $"ვინ: {who}. ბმული უკვე გაეგზავნა.{because.For("ka")}"),
             Open: "/admin/share-links",
             OpenLabel: new Text("See the link it was sent", "გაგზავნილი ბმულის ნახვა"));
 

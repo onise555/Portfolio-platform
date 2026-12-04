@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Folio.Api.Common;
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Infrastructure.Idempotency;
@@ -21,7 +22,7 @@ namespace Folio.Api.Infrastructure;
 public static class IdempotencyMiddleware
 {
     private const string HeaderName = "Idempotency-Key";
-    private const int MaxKeyLength = 200;
+    public const int MaxKeyLength = 200;
 
     /// <summary>
     /// Large enough for any response this API writes, and a ceiling rather than a guess: a
@@ -48,8 +49,7 @@ public static class IdempotencyMiddleware
             var key = header.ToString().Trim();
             if (key.Length is 0 or > MaxKeyLength)
             {
-                await Problem(context, StatusCodes.Status400BadRequest, "idempotency.key_invalid",
-                    $"An {HeaderName} is 1 to {MaxKeyLength} characters.");
+                await ApiResults.Problem(HttpErrors.IdempotencyKeyInvalid).ExecuteAsync(context);
                 return;
             }
 
@@ -82,9 +82,7 @@ public static class IdempotencyMiddleware
                     log.LogWarning(
                         "Idempotency key {Key} reused for a different request by {Actor}", key, actorId);
 
-                    await Problem(context, StatusCodes.Status422UnprocessableEntity,
-                        "idempotency.key_reused",
-                        $"This {HeaderName} was already used for a different request.");
+                    await ApiResults.Problem(HttpErrors.IdempotencyKeyReused).ExecuteAsync(context);
                     return;
                 }
 
@@ -156,17 +154,5 @@ public static class IdempotencyMiddleware
 
         request.Body.Position = 0;
         return Convert.ToHexString(digest).ToLowerInvariant();
-    }
-
-    private static Task Problem(HttpContext context, int status, string code, string detail)
-    {
-        context.Response.StatusCode = status;
-        return context.Response.WriteAsJsonAsync(new
-        {
-            type = "about:blank",
-            title = code,
-            status,
-            detail
-        }, context.RequestAborted);
     }
 }

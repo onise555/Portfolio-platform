@@ -73,6 +73,16 @@ public static class MediaAndFacesUseCaseTests
         Check.True(storage.Deleted.SetEquals(new[] { "2026/10/wrong.mp4" }) && cover.StorageKey == "2026/10/cover.png",
             "the refused file is removed and the asset is untouched");
 
+        // The old file held open by something else - being served, being resized - when its turn
+        // to go came. The replace has already happened; it answered 500 all the same (API sweep).
+        storage.Next = new StoredFile("2026/10/cover-2.png", "image/png", 71_000, 2400, 1260);
+        storage.Deleted.Clear();
+        storage.Locked.Add("2026/10/cover.png");
+        var held = await replace.Handle(new ReplaceMediaFileCommand(owner.Id.Value, cover.Id.Value, Stream.Null, "cover-2.png"), default);
+        Check.True(held.IsSuccess && held.Value.StorageKey == "2026/10/cover-2.png",
+            $"an old file another process holds open does not undo or fail a replace that happened ({(held.IsFailure ? held.Error.Code : "ok")})");
+        storage.Locked.Clear();
+
         Check.Section("Media / the library says how many places use each asset");
 
         w.Guard.Usages[(ReferencedResource.Media, cover.Id.Value)] = 3;
@@ -217,6 +227,8 @@ public static class MediaAndFacesUseCaseTests
     {
         public StoredFile Next { get; set; } = new("x.png", "image/png", 1, 1, 1);
         public HashSet<string> Deleted { get; } = new(StringComparer.Ordinal);
+        /// <summary>Files another process holds open: deleting one throws, as Windows does.</summary>
+        public HashSet<string> Locked { get; } = new(StringComparer.Ordinal);
 
         public Task<Result<StoredFile>> Save(Stream content, string fileName, CancellationToken ct) =>
             Task.FromResult(Result<StoredFile>.Ok(Next));
@@ -225,6 +237,8 @@ public static class MediaAndFacesUseCaseTests
 
         public Task Delete(string storageKey, CancellationToken ct)
         {
+            if (Locked.Contains(storageKey))
+                throw new IOException($"The process cannot access the file '{storageKey}' because it is being used by another process.");
             Deleted.Add(storageKey);
             return Task.CompletedTask;
         }

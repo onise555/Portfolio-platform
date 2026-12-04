@@ -86,7 +86,8 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
     /* The sheet's .boards__grid: three to a row, 14 apart; two on a phone, 10 apart. */
     .boards__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     @media (max-width: 600px) { .boards__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
-    .boards__item { margin: 0; display: grid; gap: 8px; min-inline-size: 0; }
+    /* Each picture keeps its place at the top of its cell: stretched to a neighbour with a longer caption, the button centred its picture lower. */
+    .boards__item { margin: 0; display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
     .boards__open { display: block; inline-size: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--folio-radius-media); overflow: hidden; }
     .boards__open:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
     .boards__media { display: block; aspect-ratio: 4 / 5; background: var(--folio-raised); }

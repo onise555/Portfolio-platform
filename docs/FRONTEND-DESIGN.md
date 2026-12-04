@@ -242,6 +242,14 @@ the domain knows ten kinds. Home is a `<section-host>` that reads `sections` and
 component for each kind in the declared order. Hard-coding the order would make the owner's
 reordering do nothing, which is the same defect the backend was found to have nine times over.
 
+**Drawn as the sheet, or as composed (2026-10-20).** The v13 sheet draws Home's work as the ring
+and the parts of the person as one bento, and About's parts as cards on a timeline; a section
+with no design of its own is drawn that way. A section the owner composed — a layout, motion,
+style or card of its own, or a Work band narrowed by a filter — is drawn in its place by the
+section host and the composition engine instead (`composedSection` in `section-host.ts`), so what
+the Layout screen saves is what the page shows; the About section's style and motion are its
+bio's. Orbit is the ring. `tools/verify/composition.py` holds the two together.
+
 **Hero** (always first, not a section). Left-aligned, seven columns of twelve on ≥1024.
 
 - Eyebrow: the availability dot (8px, accent, `animation: pulse 2.4s` only when `OpenToWork` or

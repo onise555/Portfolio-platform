@@ -126,10 +126,9 @@ public sealed class WorkItemBuilder
             : throw new InvalidOperationException(
                 $"{builder}() produced an invalid facet: {result.Error.Code} - {result.Error.Message}");
 
-    private WorkItemBuilder Apply(WorkItem item)
+    private void Apply(WorkItem item)
     {
         foreach (var facet in _facets) item.SetFacet(facet);
-        return this;
     }
 
     public WorkItem Build()

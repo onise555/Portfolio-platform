@@ -277,6 +277,46 @@ public static class OutboxResilienceTests
         }
     }
 
+    /// <summary>
+    /// A burst is drained in one go. One batch a poll held a long queue in front of everything
+    /// behind it: an owner saving a layout part by part raised seven hundred cache evictions, and
+    /// the password reset requested after them waited over ten minutes for its turn.
+    /// </summary>
+    public static async Task Drains(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Outbox / a burst is drained, not taken one batch a poll");
+
+        var options = new OutboxOptions { BatchSize = 20, MaxAttempts = 3 };
+        var burst = new Counts("BurstProbe");
+        var behind = new Counts("ResetProbe");
+        for (var i = 0; i < 41; i++) await Enqueue(harness, clock, "BurstProbe", "{}");
+        var reset = await Enqueue(harness, clock, "ResetProbe", "{}");
+
+        await using (var db = harness.NewContext())
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton(db);
+            services.AddSingleton<IDateTimeProvider>(clock);
+            services.AddSingleton<IOutboxMessageHandler>(burst);
+            services.AddSingleton<IOutboxMessageHandler>(behind);
+
+            var dispatcher = new OutboxDispatcher(
+                new SingleScopeFactory(services.BuildServiceProvider()),
+                Options.Create(options),
+                NullLogger<OutboxDispatcher>.Instance);
+
+            var claimed = await dispatcher.Drain(options, default);
+
+            Check.True(burst.Calls == 41 && behind.Calls == 1,
+                $"one drain delivers the whole burst and what waited behind it ({burst.Calls} of 41, {behind.Calls} of 1)");
+            Check.True(claimed >= 42,
+                $"batch after batch while each came back full, not one a poll ({claimed} claimed)");
+        }
+
+        Check.True((await Read(harness, reset)).ProcessedAt is not null,
+            "and the message behind the burst is marked delivered");
+    }
+
     public static async Task Run(SqliteHarness harness, FixedClock clock)
     {
         Check.Section("Outbox / what happens when delivery fails");

@@ -26,8 +26,12 @@ const KINDS: readonly SectionKind[] = [
 ];
 const FACETS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance'] as const;
 
-/** Which public page hosts a kind: Home hosts these, About hosts everything but Work. */
-const ON_HOME: readonly string[] = ['Work', 'About', 'Skills', 'Testimonials', 'Contact'];
+/**
+ * Where a kind is drawn on the public site: Work on Home; the parts of the person on Home (its
+ * profile) and in full on About; About is About's opening (and the bio Home quotes); Contact
+ * closes About, as the footer closes every page.
+ */
+const ON_HOME_AND_ABOUT: readonly string[] = ['Experience', 'Education', 'Certificates', 'Awards', 'Skills', 'Languages', 'Testimonials'];
 
 type DesignPart = SectionPart;
 type Design = { layout: LayoutSpec | null; motion: MotionSpec | null; style: StyleSpec | null; card: CardSpec | null };
@@ -68,8 +72,9 @@ let nextUid = 1;
  *
  * The list is the whole of `sections` and is saved whole, because that is how the API takes it:
  * order comes from position, keys must be unique and at least one section must be visible for the
- * site to be published. Home hosts Work, About, Skills, Testimonials and Contact; the About page
- * hosts every kind but Work; each row says which.
+ * site to be published. Home draws Work and the parts of the person (its profile); About draws
+ * every part in full, with the About section as its opening and Contact at its close; each row
+ * says where.
  *
  * The audience lens and the filter are sent every time, because they are edited here. The design
  * - layout, motion, style and the card the section's items are drawn on - is edited with the
@@ -78,8 +83,9 @@ let nextUid = 1;
  * part is sent only when it changed, or when the section's key changed (the API carries an
  * unsent part over by key); a part the owner set to None cannot be said in that payload - the API
  * reads an absent part as "keep" - so it is taken off with the part-level request right after the
- * list is saved. Parts a kind does not draw are not offered: About has no list to lay out, and
- * only the Work band draws cards.
+ * list is saved. Parts a kind does not draw are not offered: About has no list to lay out and no
+ * cards. A section with any design part set is drawn by the composition engine as designed; one
+ * with none is drawn the way the page draws its kind.
  *
  * A section's key is its anchor on the page (`#work`). A new section's key follows its title until
  * the owner edits it; a saved section keeps its key, because links to it already exist.
@@ -221,7 +227,7 @@ let nextUid = 1;
 
             <details class="sec__design">
               <summary class="field__label">Design <em>{{ designSummary(r) }}</em></summary>
-              <p class="field__help">How this band is arranged, how it moves and how it looks. Changes here are saved with the sections.</p>
+              <p class="field__help">{{ designHelp(r.kind) }} Changes here are saved with the sections.</p>
               @if (presets().length) {
                 <div class="actions">
                   <select class="input input--narrow" aria-label="Preset to apply" (change)="choosePreset(r.uid, asSelect($event).value)">
@@ -291,7 +297,7 @@ let nextUid = 1;
     .lay__list { gap: 0; }
     .lay__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
     .lay__hl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-inline-size: 0; }
-    .lay__face { inline-size: auto; min-block-size: 34px; block-size: 34px; padding-block: 0; font-size: 14px; }
+    .lay__face { inline-size: auto; min-block-size: 36px; block-size: 36px; padding-block: 0; font-size: 14px; }
     .lay__row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); }
     .lay__row--on { box-shadow: inset 3px 0 0 var(--folio-accent); padding-inline-start: 8px; }
     .lay__row--off .lay__w b { color: var(--folio-text-muted); }
@@ -305,6 +311,8 @@ let nextUid = 1;
     .lay__tools .check { min-block-size: 32px; margin-inline-end: 6px; }
     .lay__add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block-start: 12px; border-block-start: 1px solid var(--folio-border); }
     .lay__add .input { inline-size: auto; min-block-size: 36px; block-size: 36px; }
+    /* Under a finger the list's selects are 44, as every field is; 36 is the sheet's for a mouse. */
+    @media (pointer: coarse) { .lay__add .input, .lay__face { min-block-size: 44px; block-size: 44px; } }
     @container admin-screen (max-width: 600px) {
       .lay__row { grid-template-columns: 36px minmax(0, 1fr); }
       .lay__n { display: none; }
@@ -679,10 +687,17 @@ export class SectionsEditor {
   }
 
   hostOf(kind: string): string {
-    return kind === 'Work' ? 'on Home' : ON_HOME.includes(kind) ? 'on Home and About' : 'on About';
+    return kind === 'Work' ? 'on Home' : kind === 'About' ? "About's opening" : ON_HOME_AND_ABOUT.includes(kind) ? 'on Home and About' : 'on About';
   }
 
   absence(kind: string, part: DesignPart): string | null { return partAbsence(kind, part); }
+
+  /** What a design does to this kind on the site: without one the page draws it its own way; with one, as designed. */
+  designHelp(kind: string): string {
+    return kind === 'About'
+      ? 'How the bio at the top of About looks and moves. Without a style or motion it is drawn as the site draws it.'
+      : 'How this band is arranged, how it moves and how it looks. With any of these set, the band is drawn as designed here; with none, the page draws it its own way.';
+  }
   partChanged(r: Row, part: DesignPart): boolean { return !sameJson(r.draft[part], r.saved[part]); }
 
   partLine(r: Row, part: DesignPart): string {

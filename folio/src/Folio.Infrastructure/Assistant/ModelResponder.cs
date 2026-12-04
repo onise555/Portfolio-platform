@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Folio.Application.Abstractions;
@@ -14,8 +13,17 @@ public sealed class ModelOptions
 {
     public string ApiKey { get; set; } = string.Empty;
     public string Endpoint { get; set; } = "https://api.anthropic.com/v1/messages";
-    public string Model { get; set; } = "claude-sonnet-4-5";
-    public int MaxTokens { get; set; } = 800;
+    public string Model { get; set; } = "claude-opus-5-5";
+
+    /// <summary>The assistant's cap, its thinking included: the current models always think before they answer.</summary>
+    public int MaxTokens { get; set; } = 4000;
+
+    /// <summary>How deeply the model thinks: low|medium|high|xhigh|max. These are short answers grounded in what was
+    /// retrieved, and low keeps them quick. Empty leaves the field out, for a model that does not take it.</summary>
+    public string Effort { get; set; } = "low";
+
+    /// <summary>When a safety classifier declines, the API answers on a model it picks, inside the same call.</summary>
+    public bool Fallback { get; set; } = true;
 
     /// <summary>Tokens per day before the assistant answers from retrieval alone. Zero means no cap.</summary>
     public long DailyTokenBudget { get; set; } = 200_000;
@@ -111,30 +119,23 @@ public sealed class ModelResponder : IAssistantResponder
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint)
-            {
-                Content = JsonContent.Create(new
-                {
-                    model = options.Model,
-                    max_tokens = options.MaxTokens,
-                    system,
-                    messages = transcript,
-                }),
-            };
-            request.Headers.TryAddWithoutValidation("x-api-key", options.ApiKey);
-            request.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
-
-            var response = await _http.SendAsync(request, ct);
+            using var request = ModelCall.Request(options, options.MaxTokens, system, transcript);
+            using var response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("The model answered {Status}; falling back to the retrieval answer.", (int)response.StatusCode);
                 return grounded;
             }
 
-            var (text, tokens) = await Read(response, ct);
-            _budget.Record(now, tokens);
+            var answer = await ModelCall.Read(response, ct);
+            _budget.Record(now, answer.Tokens);
+            if (!answer.Finished)
+            {
+                _logger.LogWarning("The model stopped with {StopReason}; answering from retrieval.", answer.StopReason);
+                return grounded;
+            }
 
-            var reply = Parse(text, allowedPaths, tools);
+            var reply = Parse(answer.Text, allowedPaths, tools);
             if (reply is null) return grounded;
 
             _cache.Put(conversation.PortfolioId, message, reply, now);
@@ -189,20 +190,4 @@ public sealed class ModelResponder : IAssistantResponder
         }
     }
 
-    private static async Task<(string? Text, long Tokens)> Read(HttpResponseMessage response, CancellationToken ct)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        var text = document.RootElement.TryGetProperty("content", out var content)
-            ? string.Concat(content.EnumerateArray()
-                .Where(block => block.TryGetProperty("type", out var type) && type.GetString() == "text")
-                .Select(block => block.TryGetProperty("text", out var t) ? t.GetString() : null))
-            : null;
-        long tokens = 0;
-        if (document.RootElement.TryGetProperty("usage", out var usage))
-        {
-            if (usage.TryGetProperty("input_tokens", out var i) && i.TryGetInt64(out var inTokens)) tokens += inTokens;
-            if (usage.TryGetProperty("output_tokens", out var o) && o.TryGetInt64(out var outTokens)) tokens += outTokens;
-        }
-        return (text, tokens);
-    }
 }

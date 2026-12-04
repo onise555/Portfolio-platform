@@ -153,8 +153,14 @@ export class BlockMedia {
 
 // --- code -------------------------------------------------------------------------------------
 
+/** A language as its people write it - "csharp" is C# - or the owner's own word for it. */
+export function languageName(language: string | null | undefined): string {
+  const raw = (language ?? '').trim();
+  return LANGUAGE_NAMES[raw.toLowerCase()] ?? raw;
+}
+
 /** The languages a code block names, as their people write them. */
-const LANGUAGE_NAMES: Record<string, string> = {
+export const LANGUAGE_NAMES: Record<string, string> = {
   csharp: 'C#', cs: 'C#', 'c#': 'C#', fsharp: 'F#', ts: 'TypeScript', typescript: 'TypeScript', js: 'JavaScript',
   javascript: 'JavaScript', py: 'Python', python: 'Python', sql: 'SQL', json: 'JSON', html: 'HTML', css: 'CSS',
   scss: 'SCSS', bash: 'Shell', sh: 'Shell', shell: 'Shell', powershell: 'PowerShell', ps1: 'PowerShell', yaml: 'YAML',
@@ -234,10 +240,7 @@ export class BlockCode {
   readonly block = input.required<Block>();
 
   /** The language as its people write it - "csharp" is C# - or the owner's own word for it. */
-  readonly languageName = computed(() => {
-    const raw = (this.block().language ?? '').trim();
-    return LANGUAGE_NAMES[raw.toLowerCase()] ?? raw;
-  });
+  readonly languageName = computed(() => languageName(this.block().language));
 
   /**
    * A caption that is a file's name - "PublishWorkItemHandler.cs" - heads the panel beside the
@@ -579,7 +582,7 @@ export class BlockCompare {
             <div class="decision__choice"><p class="decision__k">{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
           }
           @if (b.tradeoff) {
-            <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ b.tradeoff }}</p></div>
+            <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ cost(b.tradeoff) }}</p></div>
           }
         </div>
       }
@@ -612,6 +615,15 @@ export class BlockDecision {
   readonly block = input.required<Block>();
   /** The heading's id: the block's own when it has one, so the server and the browser agree. */
   get headingId(): string { return this.block().id ? `decision-${this.block().id}` : this.fallbackId; }
+
+  /**
+   * The cost as the owner wrote it, without the "Cost:" its label already says - "THE COST / Cost:
+   * no long takes" read the word twice - and starting with a capital once the prefix is gone.
+   */
+  cost(text: string): string {
+    const rest = text.replace(/^\s*(?:the\s+)?(?:cost|trade-?offs?)\s*[:—–-]\s*/i, '');
+    return rest === text ? text : rest.replace(/^\p{Ll}/u, c => c.toUpperCase());
+  }
 }
 
 // --- numbers ----------------------------------------------------------------------------------
@@ -639,9 +651,11 @@ export class BlockDecision {
       margin: 0;
       font-weight: 500; font-size: 2.5rem;
       font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.035em; color: var(--folio-text-title);
+      /* A long unit ("postings/day") goes under the number rather than out of the card on a phone. */
+      overflow-wrap: anywhere;
     }
     @media (max-width: 600px) { .metric { padding: 16px; } .metric dd { font-size: 2rem; } }
-    .metric dd small { font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
+    .metric dd small { display: inline-block; font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
     .metric dt { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
   `
 })
@@ -812,9 +826,11 @@ export class BlockEmbed {
  * means. A piece's `customLayout` lays the slots out instead of the reading column.
  *
  * The reading column: prose at the measure (66ch); a picture, code, a diagram, a comparison,
- * numbers and an embed at the body's width; Inset narrower; Split to one side; full bleed to the
- * page's edges on a phone (`--folio-gutter` is the page's side margin) and to the body's on a
- * desktop, where the rail stands beside it.
+ * numbers and an embed at the body's width; Inset narrower; full bleed to the page's edges on a
+ * phone (`--folio-gutter` is the page's side margin) and to the body's on a desktop, where the
+ * rail stands beside it. Split puts the block to one side of the prose next to it - three fifths
+ * to two, from a tablet up; with no prose beside it, it takes the row rather than leave half of
+ * it empty.
  */
 @Component({
   selector: 'folio-block-host',
@@ -823,10 +839,10 @@ export class BlockEmbed {
   host: { '[class]': 'layoutClass()' },
   template: `
     <div class="blocks spec-items" [class.blocks--composed]="!!layout()">
-      @for (b of shown(); track b.id ?? $index) {
+      @for (b of shown(); track b.id ?? $index; let i = $index) {
         <div class="slot"
              [id]="b.id ? 'block-' + b.id : null"
-             [class]="slotClass(b)"
+             [class]="slotClass(b, i)"
              [attr.data-emphasis]="b.style?.emphasis !== 'Normal' ? b.style?.emphasis : null"
              [folioMotion]="b.style?.motion">
           @switch (kind(b.type)) {
@@ -854,15 +870,22 @@ export class BlockEmbed {
     .slot--kind-Media:not(.slot--Wide):not(.slot--bleed) { max-inline-size: var(--folio-measure); }
     .slot--Inset { max-inline-size: calc(var(--folio-measure) - 6ch); margin-inline: auto; }
     .slot--SplitLeft, .slot--SplitRight { max-inline-size: none; }
+    /* A split and its prose share a row of five fifths: the block three, the words two, on the side
+       the variant names. Dense flow lets words that follow a SplitRight take the cells to its left;
+       every other slot spans the row, so nothing else can move into a gap. */
     @media (min-width: 768px) {
-      .slot--SplitLeft { inline-size: 60%; justify-self: start; }
-      .slot--SplitRight { inline-size: 60%; justify-self: end; }
+      .blocks:not(.blocks--composed):has(> .slot--pair) { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: row dense; }
+      .blocks:not(.blocks--composed):has(> .slot--pair) > .slot { grid-column: 1 / -1; }
+      .blocks:not(.blocks--composed) > .slot--pair-main.slot--SplitLeft { grid-column: 1 / 4; }
+      .blocks:not(.blocks--composed) > .slot--pair-main.slot--SplitRight { grid-column: 3 / 6; }
+      .blocks:not(.blocks--composed) > .slot--pair.slot--pair-end { grid-column: 4 / 6; align-self: center; }
+      .blocks:not(.blocks--composed) > .slot--pair.slot--pair-start { grid-column: 1 / 3; align-self: center; }
     }
     /* Full bleed runs to the page's edges on a phone and to the body's on a desktop. */
     .slot--bleed { max-inline-size: none; margin-inline: calc(-1 * var(--folio-gutter, var(--folio-space-4))); }
     @media (min-width: 1024px) { .slot--bleed { margin-inline: 0; } }
     /* Prose following prose is one passage: the paragraph rhythm, not a block's gap. */
-    .slot--kind-RichText + .slot--kind-RichText { margin-block-start: calc(-1 * var(--folio-space-3)); }
+    .slot--kind-RichText + .slot--kind-RichText:not(.slot--pair) { margin-block-start: calc(-1 * var(--folio-space-3)); }
     .blocks--composed .slot { max-inline-size: none; }
     .blocks__empty { color: var(--folio-text-muted); }
   `
@@ -887,10 +910,32 @@ export class BlockHost {
 
   kind = blockKind;
 
-  slotClass(b: Block): string {
+  /**
+   * Which slots stand side by side: a split block with the prose after it, else the prose before
+   * it, each paragraph used once. Keyed by the slot's place in `shown()`; none under a piece's own
+   * layout, which places every slot itself.
+   */
+  readonly pairs = computed(() => {
+    const out = new Map<number, string>();
+    if (this.layout()) return out;
+    const list = this.shown();
+    const split = (b: Block) => b.style?.variant === 'SplitLeft' || b.style?.variant === 'SplitRight';
+    const prose = (j: number) => j >= 0 && j < list.length && !out.has(j) && blockKind(list[j].type) === 'RichText' && !split(list[j]);
+    list.forEach((b, i) => {
+      if (!split(b) || out.has(i)) return;
+      const j = prose(i + 1) ? i + 1 : prose(i - 1) ? i - 1 : -1;
+      if (j < 0) return;
+      out.set(i, 'slot--pair slot--pair-main');
+      out.set(j, `slot--pair ${b.style?.variant === 'SplitLeft' ? 'slot--pair-end' : 'slot--pair-start'}`);
+    });
+    return out;
+  });
+
+  slotClass(b: Block, i: number): string {
     const s = b.style;
     return [
       'slot',
+      this.pairs().get(i) ?? '',
       `slot--kind-${blockKind(b.type)}`,
       s?.variant && s.variant !== 'Default' ? `slot--${s.variant}` : '',
       b.type === 'Media' && b.mediaLayout === 'Wide' ? 'slot--Wide' : '',

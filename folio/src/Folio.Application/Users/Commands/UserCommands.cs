@@ -251,7 +251,9 @@ public sealed class DeleteUserHandler : ICommandHandler<DeleteUserCommand, bool>
         var owned = await _portfolios.ListByOwner(target.Id, ct);
         if (owned.Count > 0)
             return Result<bool>.Fail(new Error("user.owns_portfolio",
-                $"This account still owns {owned.Count} portfolio(s); transfer or delete them before deleting the account."));
+                owned.Count == 1
+                    ? "This account still owns a portfolio; only its owner can delete it (Site settings, \"Delete the portfolio\"), and then the account can be deleted."
+                    : $"This account still owns {owned.Count} portfolios; only its owner can delete them (Site settings, \"Delete the portfolio\"), and then the account can be deleted."));
 
         var erased = target.Erase();
         if (erased.IsFailure) return Result<bool>.Fail(erased.Error);

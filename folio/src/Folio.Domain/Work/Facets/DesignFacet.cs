@@ -63,7 +63,7 @@ public sealed record DesignFacet : WorkFacet
 
         // ClientRef carries a name and nothing else, so a blank name is not a client. It collapses
         // to no client rather than to an empty commission nobody can read.
-        var clientName = Clean(client?.Name);
+        var clientName = OptionalText.Clean(client?.Name);
         if (clientName is not null && clientName.Length > MaxClientName)
             return Fail(new Error("facet.client", $"Client name is at most {MaxClientName} chars."));
 
@@ -79,7 +79,7 @@ public sealed record DesignFacet : WorkFacet
 
         for (var i = 0; i < handover.Count; i++)
         {
-            var entry = Clean(handover[i]);
+            var entry = OptionalText.Clean(handover[i]);
             if (entry is null || entry.Length > MaxDeliverableLength)
                 return Fail(new Error("facet.deliverable",
                     $"Each deliverable must be named (max {MaxDeliverableLength} chars)."));
@@ -98,7 +98,4 @@ public sealed record DesignFacet : WorkFacet
     }
 
     private static Result<DesignFacet> Fail(Error error) => Result<DesignFacet>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -134,6 +134,6 @@ public static class SignInSessionUseCaseTests
             "and where it signed in from is forgotten with the person");
 
         Check.Fails(await start.Handle(Sign(other.Id.Value, "phone-token", Phone), default),
-            "user.suspended", "an erased account starts no session");
+            "auth.account_gone", "an erased account starts no session, and is told it is gone");
     }
 }

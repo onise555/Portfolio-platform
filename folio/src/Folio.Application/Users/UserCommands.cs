@@ -26,7 +26,7 @@ public sealed class SetUserPreferencesHandler : ICommandHandler<SetUserPreferenc
     {
         // Only ever your own. There is no path here for an administrator to set somebody else's
         // time zone: it is a preference, not a permission.
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var set = actor.Value.SetPreferences(

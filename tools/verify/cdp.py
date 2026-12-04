@@ -2,7 +2,26 @@
 so the sweep can drive the installed Chrome headless without any package to install."""
 import base64, json, os, socket, struct, subprocess, tempfile, time, urllib.request
 
-CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+def _find_chrome():
+    """FOLIO_CHROME if set, else the first browser that exists: the owner's Chrome on Windows, then
+    the usual Linux places (a cloud container keeps Playwright's Chromium under /opt/pw-browsers)."""
+    named = os.environ.get('FOLIO_CHROME')
+    if named:
+        return named
+    for path in (r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+                 '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium',
+                 '/usr/bin/chromium-browser'):
+        if os.path.exists(path):
+            return path
+    return r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+
+CHROME = _find_chrome()
+# Chromium refuses to start its sandbox as root, which is how a container runs it.
+_ROOT_FLAGS = ['--no-sandbox'] if os.name != 'nt' and hasattr(os, 'geteuid') and os.geteuid() == 0 else []
+# The production rehearsal's certificate is its own (rehearsal.mjs): accepted for that address only.
+if os.environ.get('FOLIO_APP', '').startswith('https://127.0.0.1'):
+    _ROOT_FLAGS = _ROOT_FLAGS + ['--ignore-certificate-errors']
 
 
 class WebSocket:
@@ -72,25 +91,46 @@ class WebSocket:
                 return message.decode()
 
 
+def _wait_free(port, wait=20.0):
+    """Until nothing holds the port on 127.0.0.1. A Chrome closed a moment ago can still hold it,
+    and a Chrome that finds it taken listens on [::1] instead, where nothing here looks: a flow
+    then failed with "chrome did not start" while its Chrome sat there, started."""
+    end = time.time() + wait
+    while True:
+        probe = socket.socket()
+        try:
+            probe.bind(('127.0.0.1', port))
+            return
+        except OSError:
+            if time.time() > end:
+                raise RuntimeError(f'127.0.0.1:{port} is still taken after {wait:.0f}s - a Chrome left running?')
+            time.sleep(0.25)
+        finally:
+            probe.close()
+
+
 class Chrome:
     """One headless Chrome with one page tab; `evaluate` runs JS and returns the value."""
 
     def __init__(self, port=9333, width=1280, height=900, profile=None):
         self.port = port
         self.profile = profile or tempfile.mkdtemp(prefix='folio-sweep-')
-        self.proc = subprocess.Popen([CHROME, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
+        _wait_free(port)
+        self.proc = subprocess.Popen([CHROME, *_ROOT_FLAGS, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
                                       f'--remote-debugging-port={port}', f'--user-data-dir={self.profile}',
                                       f'--window-size={width},{height}', 'about:blank'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(120):
             try:
-                targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
+                targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list', timeout=5))
                 page = next(t for t in targets if t['type'] == 'page')
                 break
             except Exception:
                 time.sleep(0.5)
         else:
-            raise RuntimeError('chrome did not start')
+            # Not left running: it would hold the port, and the next Chrome on it would fail too.
+            self.proc.kill()
+            raise RuntimeError(f'chrome did not start (nothing answered on 127.0.0.1:{port})')
         self.ws = WebSocket(page['webSocketDebuggerUrl'])
         self.id = 0
         self.call('Page.enable')
@@ -142,8 +182,16 @@ class Chrome:
         except Exception:
             pass
         try:
-            self.proc.kill()
-            # The next Chrome on this port must not find this one still holding it.
-            self.proc.wait(timeout=10)
+            self.proc.wait(timeout=3)
         except Exception:
-            pass
+            # Chrome 155 on Windows outlives Browser.close and a TerminateProcess on its first
+            # process by over a minute, holding its port all that time; the tree goes at once.
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(self.proc.pid), '/T', '/F'], capture_output=True)
+            else:
+                self.proc.kill()
+            try:
+                # The next Chrome on this port must not find this one still holding it.
+                self.proc.wait(timeout=10)
+            except Exception:
+                pass

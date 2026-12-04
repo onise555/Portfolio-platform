@@ -133,6 +133,13 @@ try
         options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
     });
 
+    // A body or parameter the framework cannot read is thrown, in every environment, so it reaches
+    // GlobalExceptionHandler and goes out as request.malformed naming the member. The framework
+    // throws only in Development by default; elsewhere it answered a bare 400 with no code and no
+    // word about what was wrong - so the refusal of an unknown member, the rule above, said
+    // nothing in production while every test, all of which run in Development, saw it work.
+    builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
+
     // A JSON API has no reason to accept megabytes: cap the body before model binding runs.
     builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 25 * 1024 * 1024);
 
@@ -143,6 +150,17 @@ try
     {
         var problem = context.ProblemDetails;
         problem.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
+
+        // A problem the framework wrote by itself - the challenge on an owner route, an address
+        // no route matches, a method the address does not take - carries no code, and the client
+        // branches on nothing else. It is given the one its status means, with the catalogue's
+        // title and sentence, so it reads like every refusal a handler makes.
+        if (!problem.Extensions.ContainsKey("code") && HttpErrors.ForStatus(problem.Status) is { } framework)
+        {
+            problem.Extensions["code"] = framework.Code;
+            problem.Title = ApiResults.Describe(framework.Code).Title;
+            problem.Detail ??= framework.Message;
+        }
 
         var code = problem.Extensions.TryGetValue("code", out var value) ? value?.ToString() : "unknown";
         var logger = context.HttpContext.RequestServices
@@ -283,13 +301,12 @@ try
     // reading them before the forwarded headers are applied reads the proxy instead of the caller.
     app.UseForwardedHeaders();
 
-    app.UseExceptionHandler();
-    app.UseStatusCodePages();
-    // Before everything it measures. Enabled by configuration only: the count is an
-    // implementation detail, and the guardrail suite is what turns it on.
-    app.UseFolioQueryBudget(builder.Configuration.GetValue<bool>("Diagnostics:ExposeQueryCount"));
-    app.UseFolioServerTiming();
-    app.UseFolioSecurityHeaders();
+    // Outside the exception handler, so each request is logged once with the status the caller
+    // really got. Inside it, every request the framework could not read - a body with a member this
+    // API does not take, now thrown in every environment - and every request the client abandoned
+    // went into the log at Error as "responded 500" with a stack trace, while the caller got a 400
+    // or had already gone (499): over a thousand false errors on the verify instance in one
+    // afternoon, burying the real ones. GlobalExceptionHandler logs a real fault itself.
     app.UseSerilogRequestLogging(options =>
         options.EnrichDiagnosticContext = (diagnostic, http) =>
         {
@@ -311,6 +328,14 @@ try
             // The rate limiter still partitions on the address, which is fine and necessary: it
             // holds it in memory for a window and writes it nowhere.
         });
+
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+    // Before everything it measures. Enabled by configuration only: the count is an
+    // implementation detail, and the guardrail suite is what turns it on.
+    app.UseFolioQueryBudget(builder.Configuration.GetValue<bool>("Diagnostics:ExposeQueryCount"));
+    app.UseFolioServerTiming();
+    app.UseFolioSecurityHeaders();
     app.UseCors();
     app.UseAuthentication();
     app.UseAuthorization();
@@ -332,6 +357,16 @@ try
         using var scope = app.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<FolioDbContext>().Database;
 
+        // A SQLite file can name a folder that is not there yet - a fresh clone, a new verify
+        // instance - and SQLite makes the file but never the folder: the API died at its first
+        // query with "unable to open database file". The folder is made first.
+        if (database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true)
+        {
+            var source = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = database.GetConnectionString() };
+            if (source.TryGetValue("Data Source", out var file) && file is string path && path.Length > 0 && !path.StartsWith(':'))
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        }
+
         // Migrate when migrations exist; fall back to creating the schema when they do not, and
         // say so out loud. EnsureCreated cannot evolve a schema, so a silent fallback would
         // quietly become the reason a future model change destroys data.
@@ -347,7 +382,7 @@ try
             //
             // Caught here because the answer is easy and the message is not. In Development the
             // database holds nothing worth keeping; moving it aside is the whole fix.
-            var applied = database.GetAppliedMigrations().ToList();
+            var applied = (await database.GetAppliedMigrationsAsync()).ToList();
             var orphaned = applied.Except(database.GetMigrations(), StringComparer.Ordinal).ToList();
 
             if (orphaned.Count > 0)
@@ -365,13 +400,13 @@ try
                     + ". Move it aside and let the next run rebuild it.");
             }
 
-            database.Migrate();
+            await database.MigrateAsync();
             Log.Information("Database schema is up to date ({Count} migrations applied).",
-                database.GetAppliedMigrations().Count());
+                (await database.GetAppliedMigrationsAsync()).Count());
         }
         else
         {
-            database.EnsureCreated();
+            await database.EnsureCreatedAsync();
             Log.Warning("No EF migrations found — the schema was created from the model. "
                         + "Run 'dotnet ef migrations add Initial' before deploying: "
                         + "EnsureCreated cannot update an existing database.");
@@ -421,7 +456,7 @@ try
     app.MapOpsEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);
-    app.Run();
+    await app.RunAsync();
 }
 catch (IOException ex) when (ex.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase)
                              || ex.Message.Contains("Failed to bind", StringComparison.OrdinalIgnoreCase))
@@ -440,7 +475,7 @@ catch (Exception ex)
 }
 finally
 {
-    Log.CloseAndFlush();
+    await Log.CloseAndFlushAsync();
 }
 
 // The entry point returns int because the bind-failure path exits with 1; the normal path

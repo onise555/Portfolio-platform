@@ -43,10 +43,9 @@ public static class DocumentationRules
         var routes = app.Services.GetRequiredService<EndpointDataSource>()
             .Endpoints.OfType<RouteEndpoint>()
             .Select(e => (e.RoutePattern.RawText ?? string.Empty).Trim('/'))
-            .Where(r => !r.Equals(string.Empty, StringComparison.Ordinal)
+            .Count(r => !r.Equals(string.Empty, StringComparison.Ordinal)
                         && !r.StartsWith("health", StringComparison.OrdinalIgnoreCase)
-                        && !r.StartsWith("swagger", StringComparison.OrdinalIgnoreCase))
-            .Count();
+                        && !r.StartsWith("swagger", StringComparison.OrdinalIgnoreCase));
 
         var application = typeof(ICommandHandler<,>).Assembly;
         var domain = typeof(AggregateRoot<>).Assembly;
@@ -250,14 +249,35 @@ public static class DocumentationRules
         // job.
         var declared = new Regex(@"\bError\s+\w+\s*=\s*new\(\s*""([^""]+)""");
 
+        // And the codes handed to something that builds the error for them: a parser of an enum or
+        // an id list (`Mapping.ToEnum<T>(value, "media.kind")`), a local `Fail("filter.too_many", ...)`
+        // and `ApplicationErrors.InUse("tag.in_use", ...)`. Eighty-eight codes reached a client this
+        // way - every enum a request names, every in-use refusal - and none was published, because
+        // only the two shapes above were read.
+        const string Code = @"""([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)""";
+        var handed = new[]
+        {
+            new Regex(@"\b(?:ToEnum|ToOptionalEnum|Enums)<[\w.]+>\([^;]*?,\s*" + Code + @"\s*\)"),
+            new Regex(@"\bGuids\([^;]*?,\s*" + Code + @"\s*\)"),
+            new Regex(@"\bFail\(\s*" + Code + @"\s*,"),
+            new Regex(@"\bInUse\(\s*" + Code + @"\s*,"),
+        };
+
         var codes = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var file in Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories))
         {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.EndsWith("ErrorCatalogue.cs", StringComparison.Ordinal))
+                continue;
+
             var text = File.ReadAllText(file);
 
             foreach (Match m in inline.Matches(text)) codes.Add(m.Groups[1].Value);
             foreach (Match m in declared.Matches(text)) codes.Add(m.Groups[1].Value);
+            foreach (var pattern in handed)
+                foreach (Match m in pattern.Matches(text)) codes.Add(m.Groups[1].Value);
         }
 
         return codes;

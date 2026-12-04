@@ -17,8 +17,9 @@ namespace Folio.Infrastructure.Notifications;
 /// </summary>
 public sealed class WeeklyDigestNotificationHandler : NotificationHandler
 {
-    private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
-    private static readonly CultureInfo Georgian = CultureInfo.GetCultureInfo("ka-GE");
+    private static readonly CultureInfo Dates = CultureInfo.InvariantCulture;
+
+    private static string Day(DateOnly date) => date.ToString("d MMM", Dates);
 
     public WeeklyDigestNotificationHandler(
         FolioDbContext db, IEnumerable<INotificationSender> senders, ILogger<WeeklyDigestNotificationHandler> logger,
@@ -49,11 +50,12 @@ public sealed class WeeklyDigestNotificationHandler : NotificationHandler
             due.PortfolioId,
             NotificationKind.WeeklyDigest,
             Urgency.Low,
-            // Each language in its own culture, not the server's: on a machine set to Georgian the
-            // English subject read "20 ივლ to 26 ივლ", and on an English one the Georgian read "Jul".
+            // In a fixed culture, not the server's: on a machine set to Georgian the subject read
+            // "20 ივლ to 26 ივლ". And Latin in both languages, because dates stay Latin on the
+            // Georgian site and a message is the site speaking ("20 Jul – 26 Jul").
             new Text(
-                string.Create(English, $"Your week, {weekStart:d MMM} to {weekStart.AddDays(6):d MMM}"),
-                string.Create(Georgian, $"თქვენი კვირა, {weekStart:d MMM} – {weekStart.AddDays(6):d MMM}")),
+                $"Your week, {Day(weekStart)} to {Day(weekStart.AddDays(6))}",
+                $"თქვენი კვირა, {Day(weekStart)} – {Day(weekStart.AddDays(6))}"),
             new Text(digest.Sentence, Digests.Georgian(digest)),
             Open: "/admin/visits",
             OpenLabel: new Text("See the week", "კვირის ნახვა"));

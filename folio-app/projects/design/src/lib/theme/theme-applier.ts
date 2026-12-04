@@ -79,7 +79,8 @@ export function themeCss(tokens: ThemeTokens): string {
   // A dark band (tokens.css: .folio-band-dark) is the theme's night wherever it stands, light page or not.
   if (tokens.dark) css += `.folio-band-dark,[data-band='dark']{${block(paletteVars(tokens.dark))}}`;
   // The stylesheet's own reduced-motion rule comes earlier in the cascade than this element, so
-  // the theme's durations would win over it. Said again here, after them.
+  // the theme's durations would win over it. Said again here, after them; the press and the reveal
+  // (tokens.css) are derived from the small and the medium, so they follow.
   css += '@media (prefers-reduced-motion: reduce){:root{--folio-duration-small:1ms;--folio-duration-medium:1ms;--folio-duration-large:1ms;}}';
   return css;
 }
@@ -104,7 +105,8 @@ function scaleVars(tokens: ThemeTokens): Record<string, string> {
   tokens.radius.forEach((px, i) => (vars[`--folio-radius-${i}`] = `${px}px`));
   // The intensity scales every duration at once, so "Expressive" is the same choreography played
   // slower and "Minimal" the same played quicker; the factor is also written out for any
-  // animation that wants to scale a distance or a delay by it.
+  // animation that wants to scale a distance or a delay by it. A press and a page's arrival are
+  // derived from these two in tokens.css (--folio-duration-press, --folio-duration-reveal).
   const scale = motionScale(tokens.motion.intensity);
   vars['--folio-duration-small'] = `${Math.round(tokens.motion.smallMs * scale)}ms`;
   vars['--folio-duration-medium'] = `${Math.round(tokens.motion.mediumMs * scale)}ms`;

@@ -74,6 +74,19 @@ public static class SenderErrorTests
             "telegram.no_chat", "a portfolio with no chat id cannot be messaged");
         Check.Fails(await refused.SendMessage("42", "hi", null, default), "telegram.send_failed", "Telegram answering 403 is a failed send");
 
+        // The circuit open after repeated failures: the resilience pipeline refuses the call
+        // without making it, with its own exception - which slipped past every sender's catch, and
+        // made the admin's webhook status answer 500 while the Telegram stub was down (API sweep).
+        var circuitOpen = new TelegramClient(new HttpClient(new Refusing()), withToken, NullLogger<TelegramClient>.Instance);
+        Check.Fails(await circuitOpen.GetWebhookInfo(default), "telegram.unreachable",
+            "an open circuit is Telegram unreachable, said rather than thrown");
+        Check.Fails(await new SmsSender(new HttpClient(new Refusing()), smsOptions, NullLogger<SmsSender>.Instance)
+                .Send("+995555123456", "Subject", "Body", default),
+            "sms.unreachable", "and the SMS gateway's");
+        Check.Fails(await new WebPushSender(new HttpClient(new Refusing()), pushOptions, db, clock, NullLogger<WebPushSender>.Instance)
+                .Send(endpoint, "Subject", "Body", default),
+            "webpush.unreachable", "and the push service's");
+
         Check.Section("Notifications / the webhook gates name why a route is closed");
 
         Check.True(OpsWebhookGate.NotConfigured.Code == "ops.webhook_not_found",
@@ -101,6 +114,13 @@ public static class SenderErrorTests
     }
 
     /// <summary>A wire that answers one status, or, given none, cannot be reached at all.</summary>
+    /// <summary>What the resilience pipeline throws when its circuit is open: the call is never made.</summary>
+    private sealed class Refusing : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new Polly.CircuitBreaker.BrokenCircuitException("The circuit is now open and is not allowing calls.");
+    }
+
     private sealed class Scripted : HttpMessageHandler
     {
         private readonly HttpStatusCode? _status;

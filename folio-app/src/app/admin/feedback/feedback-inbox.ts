@@ -259,6 +259,8 @@ type Note = { text: string; bad: boolean };
     .ib__w span { font-size: 12.5px; color: var(--folio-text-muted); }
     .lnk { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-block-size: 24px; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--folio-accent); text-decoration: none; cursor: pointer; white-space: nowrap; }
     .lnk folio-icon { font-size: 14px; }
+    button.lnk { position: relative; }
+    button.lnk::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .lnk:hover { color: var(--folio-text-title); }
     .lnk:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
     .is-off { opacity: 0.45; pointer-events: none; }

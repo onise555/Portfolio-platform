@@ -135,6 +135,55 @@
         "2526"
       ],
       "port": 2526
+    },
+    {
+      "name": "folio-rehearsal-api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--no-build",
+        "--project",
+        "folio/src/Folio.Api",
+        "--no-launch-profile",
+        "--",
+        "--environment",
+        "Production",
+        "--urls",
+        "http://127.0.0.1:5180",
+        "--ConnectionStrings:Folio=Data Source=C:/Users/tsots/Desktop/folio-platform/tools/verify/data/rehearsal/folio.db",
+        "--Database:Provider=Sqlite",
+        "--Media:Root=C:/Users/tsots/Desktop/folio-platform/tools/verify/data/rehearsal/media",
+        "--DataProtection:KeysPath=C:/Users/tsots/Desktop/folio-platform/tools/verify/data/rehearsal/keys",
+        "--Passkeys:ServerDomain=127.0.0.1",
+        "--Passkeys:Origins:0=https://127.0.0.1:8444",
+        "--Cors:Origins:0=https://127.0.0.1:8444",
+        "--ForwardedHeaders:KnownProxies:0=127.0.0.1"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "folio-rehearsal",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/verify/rehearsal.mjs"
+      ],
+      "port": 8444
+    },
+    {
+      "name": "folio-live",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/verify/live.mjs"
+      ],
+      "port": 8446,
+      "autoPort": false
+    },
+    {
+      "name": "folio-tunnel",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/verify/tunnel.mjs"
+      ]
     }
   ]
 }

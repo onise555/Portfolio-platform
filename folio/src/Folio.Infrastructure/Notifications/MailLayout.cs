@@ -16,7 +16,8 @@ namespace Folio.Infrastructure.Notifications;
 /// <c>&gt; </c> are a quotation. Any other address in a sentence becomes a link.</para>
 ///
 /// <para>The look is the site's own (the v12 sheet): cool ink on white, one card with a hairline
-/// edge and a 16px radius, a 28px brand tile, an ink button with a 10px radius, the address under
+/// edge and a 16px radius, a 28px brand tile, an ink button 44px tall with a 10px radius (the
+/// site's control height, where the sheet drew 42), the address under
 /// every button for a client that blocks buttons, and a dark version for the clients that honour
 /// <c>prefers-color-scheme</c>. Tables and inline styles, because that is what mail clients
 /// render; nothing is loaded from anywhere, so nothing tracks the reader.</para>
@@ -74,7 +75,7 @@ public static partial class MailLayout
         html.Append("<tr><td class=\"card\" style=\"background:").Append(Card).Append(";border:1px solid ").Append(Border)
             .Append(";border-radius:16px;padding:32px\">")
             .Append("<h1 class=\"ink h1\" style=\"margin:0 0 20px;font:600 22px/1.3 ").Append(Font)
-            .Append(";letter-spacing:-0.01em;color:").Append(Ink).Append("\">").Append(E(subject)).Append("</h1>");
+            .Append(";letter-spacing:-0.01em;color:").Append(Ink).Append("\">").Append(Heading(subject)).Append("</h1>");
 
         for (var i = 0; i < sections.Count; i++)
         {
@@ -87,8 +88,9 @@ public static partial class MailLayout
         }
 
         html.Append("</td></tr>");
+        // The footer in the language the message opens in: a notice to a Georgian reader is Georgian throughout.
         html.Append("<tr><td class=\"muted\" style=\"padding:16px 4px 0;font:400 12.5px/1.5 ").Append(Font).Append(";color:").Append(Faint).Append("\">")
-            .Append(E(brand)).Append(" · sent to ").Append(E(recipient)).Append("</td></tr>");
+            .Append(E(brand)).Append(string.Equals(firstLanguage, "ka", StringComparison.Ordinal) ? " · მიმღები: " : " · sent to ").Append(E(recipient)).Append("</td></tr>");
         html.Append("</table></td></tr></table></body></html>");
         return html.ToString();
     }
@@ -171,7 +173,7 @@ public static partial class MailLayout
                 var label = part.Label ?? LabelFor(url, georgian);
                 html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:8px 0 10px\"><tr>")
                     .Append("<td class=\"btn\" style=\"border-radius:10px;background:").Append(Ink).Append("\">")
-                    .Append("<a href=\"").Append(E(url)).Append("\" style=\"display:inline-block;padding:12px 20px;border-radius:10px;font:600 15px/1.2 ")
+                    .Append("<a href=\"").Append(E(url)).Append("\" style=\"display:inline-block;padding:13px 20px;border-radius:10px;font:600 15px/1.2 ")
                     .Append(Font).Append(";color:#FFFFFF;text-decoration:none\">").Append(E(label)).Append("</a></td></tr></table>")
                     .Append("<p class=\"muted\" style=\"margin:0 0 16px;font:400 12.5px/1.5 ").Append(Font).Append(";color:").Append(Faint)
                     .Append(";word-break:break-all\">").Append(georgian ? "ან დააკოპირეთ მისამართი: " : "Or copy this address: ")
@@ -186,6 +188,7 @@ public static partial class MailLayout
         var path = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.AbsolutePath : url;
         var host = u?.Host ?? string.Empty;
         if (path.StartsWith("/reset-password", StringComparison.OrdinalIgnoreCase)) return georgian ? "ახალი პაროლის დაყენება" : "Set a new password";
+        if (path.StartsWith("/confirm-email", StringComparison.OrdinalIgnoreCase)) return georgian ? "მისამართის დადასტურება" : "Confirm this address";
         if (path.StartsWith("/admin", StringComparison.OrdinalIgnoreCase)) return georgian ? "ადმინის გახსნა" : "Open the admin";
         if (path.StartsWith("/s/", StringComparison.OrdinalIgnoreCase)) return georgian ? "ბმულის გახსნა" : "Open the link";
         if (host.EndsWith("github.com", StringComparison.OrdinalIgnoreCase)) return georgian ? "GitHub-ზე ნახვა" : "Open it on GitHub";
@@ -199,9 +202,30 @@ public static partial class MailLayout
         return text.Length > 140 ? text[..140].TrimEnd() : text;
     }
 
-    /// <summary>A line, escaped, with every address in it made a link.</summary>
+    /// <summary>A line, escaped, with every address in it made a link and every number kept with its word.</summary>
     private static string Linked(string line) =>
-        InlineLink().Replace(E(line), m => $"<a href=\"{m.Value}\" style=\"color:{Accent}\">{m.Value}</a>");
+        InlineLink().Replace(Kept(E(line)), m => $"<a href=\"{m.Value}\" style=\"color:{Accent}\">{m.Value}</a>");
+
+    /// <summary>
+    /// "60 minutes", "8 min", "20 Jul": a number and the word after it never part at a line end.
+    /// Done here rather than in the words, so every message keeps it - the ones written in this
+    /// folder and the ones written elsewhere (a CV link's "14 days") - and the plain text and the
+    /// other channels read exactly what the handler wrote.
+    /// </summary>
+    private static string Kept(string html) =>
+        Suffixed().Replace(NumberAndWord().Replace(html, "$1&#160;"), "<span style=\"white-space:nowrap\">$1</span>")
+            // "Dato A. · testimonial · ★★★★★": a separator never ends a line or starts one.
+            .Replace(" &#183; ", "&#160;&#183;&#160;", StringComparison.Ordinal);
+
+    /// <summary>The subject as a heading: its last two words kept together, so a phone never leaves one alone on a line.</summary>
+    private static string Heading(string subject)
+    {
+        var text = subject.Trim();
+        var last = text.LastIndexOf(' ');
+        if (last > 0 && text.IndexOf(' ', StringComparison.Ordinal) < last)
+            text = string.Concat(text.AsSpan(0, last), "\u00A0", text.AsSpan(last + 1));
+        return Kept(E(text));
+    }
 
     private static string E(string s) => WebUtility.HtmlEncode(s ?? string.Empty);
 
@@ -219,4 +243,14 @@ public static partial class MailLayout
 
     [GeneratedRegex(@"[Ⴀ-ჿ]", RegexOptions.None, 1000)]
     private static partial Regex GeorgianLetter();
+
+    [GeneratedRegex(@"(?<![\w/.:=?&-])(\d+) (?=\p{L})", RegexOptions.None, 1000)]
+    private static partial Regex NumberAndWord();
+
+    /// <summary>
+    /// A Latin word and the Georgian case ending hyphened to it - "Folio-ს", "linkedin.com-იდან" -
+    /// break as one word: a line that ends "Folio-" and starts the next with "ს" reads as two.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\w/:.-])([A-Za-z0-9][A-Za-z0-9.]*-[Ⴀ-ჿ]+)", RegexOptions.None, 1000)]
+    private static partial Regex Suffixed();
 }

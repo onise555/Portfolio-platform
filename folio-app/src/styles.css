@@ -16,9 +16,10 @@
   a, button, [role="button"] { -webkit-tap-highlight-color: transparent; }
   /* An anchor lands below the sticky header (64px) with a breath, never under it. */
   [id] { scroll-margin-top: 88px; }
-  /* A link that stands on its own in a row or a definition gets a 24px line box to press; a link
-     inside a sentence stays inline. */
-  :where(li, dd, dt, figcaption) > a:not(.folio-button):not(.folio-chip):not([class*="__link"]) { display: inline-flex; align-items: center; min-block-size: 24px; }
+  /* A link that stands on its own in a row, a definition or a table cell gets a 24px line box to
+     press; a link inside a sentence stays inline. A link a component sets as a block, or one in a
+     short run of words, takes .folio-target below. */
+  :where(li, dd, dt, td, th, figcaption) > a:not(.folio-button):not(.folio-chip):not(.folio-target):not([class*="__link"]) { display: inline-flex; align-items: center; min-block-size: 24px; }
 }
 
 /*
@@ -26,15 +27,15 @@
  * itself cross-fades quickly; anything with a `view-transition-name` - a face in the switch, the
  * headline under it, a card of work, a cover opening into its case study - keeps its identity
  * and travels from where it was to where it is, so a change of face reads as the page
- * recomposing rather than being replaced. Under reduced motion the tokens make every duration
- * 1ms, which here is a cut.
+ * recomposing rather than being replaced. Under reduced motion only the cross-fade is left, 120ms
+ * of opacity, and the named parts cut (their durations are the tokens', 1ms).
  */
 /* A navigation, as the sheet times it: 240ms, the old page fading out while the new one rises 8px. */
 ::view-transition-old(root) {
-  animation: folio-page-out 240ms var(--folio-ease) both;
+  animation: folio-page-out var(--folio-duration-reveal) var(--folio-ease) both;
 }
 ::view-transition-new(root) {
-  animation: folio-page-in 240ms var(--folio-ease) both;
+  animation: folio-page-in var(--folio-duration-reveal) var(--folio-ease) both;
 }
 @keyframes folio-page-out { to { opacity: 0; } }
 @keyframes folio-page-in { from { opacity: 0; translate: 0 8px; } }
@@ -86,8 +87,10 @@
   from { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); }
   to { clip-path: polygon(0 -40%, 100% 0, 100% 100%, 0 100%); }
 }
+/* Under reduced motion the sheet keeps the cross-fade and drops the movement: opacity alone, 120ms. */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(root) { animation: folio-page-out 120ms var(--folio-ease-out) both; }
+  ::view-transition-new(root) { animation: folio-fade-in 120ms var(--folio-ease-out) both; }
 }
 
 ::view-transition-group(*) {
@@ -101,24 +104,38 @@
   animation-duration: var(--folio-duration-medium);
 }
 
+/* An admin screen is a cut (app.config.ts): every part of the transition ends where it starts, so
+   it is over in the frame it began and a press lands on the screen that is there. */
+.vt-cut::view-transition-group(*),
+.vt-cut::view-transition-old(*),
+.vt-cut::view-transition-new(*) { animation-duration: 0s; animation-delay: 0s; }
+
 
 /*
  * The button, once. Every call to action on the public site is one of these; a component adds
  * where it sits, never a second look.
  *
- *   .folio-button                       secondary (the default): surface, a 3:1 control edge
+ *   .folio-button                       secondary (the default): the surface and the control edge
  *   .folio-button--secondary            the same, said out loud
- *   .folio-button--primary              title ink, a 1px light along the top; accent-solid on hover
+ *   .folio-button--primary              title ink, a 1px light along the top; a shade lighter on hover
+ *   .folio-button--accent               cobalt, for the one action a screen is for
  *   .folio-button--soft                 accent-soft ground, accent text
  *   .folio-button--ghost                no edge, no ground until hovered
  *   .folio-button--small                36px to the eye, 44px to the finger
  *   .folio-button--icon                 square; the icon alone, so it needs an aria-label
  *
  * 44px tall, 1px edge, the control radius, 18px side padding (14 small), 15/500 label, an 18px
- * icon 8px from the word. Pressed, it moves down one pixel. Disabled is 45% and does not move.
- * [aria-busy="true"] keeps the label and turns a small ring before it.
+ * icon 8px from the word. The sheet's timing: a hover's colour and edge in 150ms easing out;
+ * pressed, a pixel down in 100ms, linear, and back up in 150 easing out. Disabled is 45% and does
+ * not move. [aria-busy="true"] keeps the label and turns a small ring before it.
+ *
+ * A hover look is kept from a touch screen - (hover: none) and (pointer: coarse), a phone or a
+ * tablet - so nothing stays lit after a tap; every :hover below sits in that query. (A device with
+ * no pointer at all, a headless browser among them, still gets them: there is nothing to tap.)
  */
 .folio-button {
+  --_press-time: var(--folio-duration-small);
+  --_press-ease: var(--folio-ease-out);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -141,15 +158,23 @@
   -webkit-tap-highlight-color: transparent;
   box-shadow: var(--folio-shadow-button);
   transition:
-    background var(--folio-duration-small) var(--folio-ease),
-    border-color var(--folio-duration-small) var(--folio-ease),
-    color var(--folio-duration-small) var(--folio-ease),
-    box-shadow var(--folio-duration-small) var(--folio-ease),
-    translate 100ms var(--folio-ease);
+    background var(--folio-duration-small) var(--folio-ease-out),
+    border-color var(--folio-duration-small) var(--folio-ease-out),
+    color var(--folio-duration-small) var(--folio-ease-out),
+    box-shadow var(--folio-duration-small) var(--folio-ease-out),
+    translate var(--_press-time) var(--_press-ease),
+    scale var(--folio-duration-press) var(--folio-ease-out);
 }
 .folio-button folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; color: inherit; }
-.folio-button:hover { border-color: var(--folio-control); background: var(--folio-raised); color: var(--folio-text-title); }
-.folio-button:active:not(:disabled):not([aria-disabled='true']) { translate: 0 1px; box-shadow: none; }
+@media not all and (hover: none) and (pointer: coarse) {
+  .folio-button:hover { border-color: var(--folio-control); background: var(--folio-raised); color: var(--folio-text-title); }
+}
+.folio-button:active:not(:disabled):not([aria-disabled='true']) {
+  --_press-time: calc(var(--folio-duration-small) * 2 / 3);
+  --_press-ease: linear;
+  translate: 0 1px;
+  box-shadow: none;
+}
 .folio-button:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 .folio-button:disabled, .folio-button[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; translate: none; }
 .folio-button:disabled:hover, .folio-button[aria-disabled='true']:hover { border-color: var(--folio-border); background: var(--folio-surface); }
@@ -160,32 +185,118 @@
   color: var(--folio-bg);
   box-shadow: var(--folio-button-edge);
 }
-/* The sheet's accent button: cobalt, for the one action a screen is for. */
 .folio-button--accent { border-color: var(--folio-accent); background: var(--folio-accent); color: var(--folio-on-accent); }
-.folio-button--accent:hover:not(:disabled):not([aria-disabled='true']) { border-color: transparent; background: color-mix(in oklab, var(--folio-accent) 86%, var(--folio-text-title)); color: var(--folio-on-accent); }
-.folio-button--accent:active:not(:disabled) { background: color-mix(in oklab, var(--folio-accent) 80%, var(--folio-text-title)); }
-.folio-button--primary:hover:not(:disabled):not([aria-disabled='true']) {
-  border-color: transparent;
-  background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg));
-  color: var(--folio-bg);
+@media not all and (hover: none) and (pointer: coarse) {
+  .folio-button--accent:hover:not(:disabled):not([aria-disabled='true']) { border-color: transparent; background: color-mix(in oklab, var(--folio-accent) 86%, var(--folio-text-title)); color: var(--folio-on-accent); }
+  .folio-button--primary:hover:not(:disabled):not([aria-disabled='true']) {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg));
+    color: var(--folio-bg);
+  }
 }
+.folio-button--accent:active:not(:disabled) { background: color-mix(in oklab, var(--folio-accent) 80%, var(--folio-text-title)); }
 .folio-button--primary:active:not(:disabled):not([aria-disabled='true']) { background: color-mix(in oklab, var(--folio-text-title) 90%, var(--folio-bg)); }
 .folio-button--primary:disabled:hover, .folio-button--primary[aria-disabled='true']:hover { border-color: var(--folio-text-title); background: var(--folio-text-title); color: var(--folio-bg); }
 
 .folio-button--soft { border-color: transparent; background: var(--folio-accent-soft); color: var(--folio-accent); }
-.folio-button--soft:hover:not(:disabled) { border-color: transparent; background: var(--folio-raised); color: var(--folio-accent); }
-
 .folio-button--ghost { border-color: transparent; background: transparent; color: var(--folio-text-title); }
-.folio-button--ghost:hover:not(:disabled) { border-color: transparent; background: var(--folio-raised); }
+@media not all and (hover: none) and (pointer: coarse) {
+  .folio-button--soft:hover:not(:disabled) { border-color: transparent; background: var(--folio-raised); color: var(--folio-accent); }
+  .folio-button--ghost:hover:not(:disabled) { border-color: transparent; background: var(--folio-raised); }
+}
 .folio-button--ghost:disabled:hover { border-color: transparent; background: transparent; }
 
-/* 36px to the eye, 44px to the finger: the hit area reaches past the edge without moving the layout. */
+/* 36px to the eye, 44px to the finger: the hit area reaches past the edge without moving the layout.
+   The pseudo-element is placed against the padding box, so its offset is half of what the box lacks
+   of 44 - border included - and it reaches 44 whatever height a component gives the control. */
 .folio-button--small { min-block-size: var(--folio-control-height-small); padding: 0 14px; font-size: 0.875rem; border-radius: 9px; }
-.folio-button--small::after { content: ''; position: absolute; inset: -4px 0; }
+.folio-button--small::after { content: ''; position: absolute; inset-inline: 0; inset-block: var(--folio-hit-block); }
 
+/* Square, and pressed to 0.94 in 120ms as the sheet presses an icon button, rather than a pixel down. */
 .folio-button--icon { inline-size: var(--folio-control-height); padding: 0; }
+.folio-button--icon:active:not(:disabled):not([aria-disabled='true']) { translate: none; scale: 0.94; }
 .folio-button--icon.folio-button--small { inline-size: var(--folio-control-height-small); }
-.folio-button--icon.folio-button--small::after { inset: -4px; }
+.folio-button--icon.folio-button--small::after { inset-inline: var(--folio-hit-inline); }
+
+/*
+ * The icon button, the sheet's .ibtn: the icon alone, no edge, 36 to the eye and 44 to the finger;
+ * the raised ground under the pointer, 0.94 pressed. Light or dark, copy, close - anything that is
+ * an icon and nothing else. It needs an aria-label.
+ *   <button class="folio-icon-button" type="button" aria-label="Copy the address"><folio-icon name="copy" /></button>
+ */
+.folio-icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: var(--folio-control-height-small);
+  block-size: var(--folio-control-height-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--folio-radius-control);
+  background: transparent;
+  color: var(--folio-text-title);
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--folio-duration-small) var(--folio-ease-out),
+    color var(--folio-duration-small) var(--folio-ease-out),
+    scale var(--folio-duration-press) var(--folio-ease-out);
+}
+.folio-icon-button::after { content: ''; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
+
+/*
+ * The same 44 for the controls the components draw themselves at 36 or less - the header's
+ * theme, menu, face and language switches, the island, the work index's views, the copy buttons,
+ * the admin's search, tabs, crumbs and rail - found by the deep sweep (tools/verify/deep-audit.js)
+ * on every page. An invisible ::before over the control's own box, grown each way it falls short
+ * of 44; a control already 44 grows nothing. ::before because some of these draw an underline
+ * with ::after. :where() so a component's own position (absolute, sticky) still wins.
+ */
+:where(.header__theme, .header__menu, .faces__link, .langs__link, .island__link, .index__view, .footer__copy, .ways__copy,
+  .footer__email, .footer__links a, .thread__title a, .intro__faces .folio-chip,
+  button.search, .tabs__tab, .crumb a, .nav__a, .foot__site, .auth__col .mark) {
+  position: relative;
+}
+:where(.header__theme, .header__menu, .faces__link, .langs__link, .island__link, .index__view, .footer__copy, .ways__copy,
+  .footer__email, .footer__links a, .thread__title a, .intro__faces .folio-chip,
+  button.search, .tabs__tab, .crumb a, .nav__a, .foot__site, .auth__col .mark)::before {
+  content: '';
+  position: absolute;
+  inset: var(--folio-hit-block) var(--folio-hit-inline);
+}
+.folio-icon-button folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+@media not all and (hover: none) and (pointer: coarse) { .folio-icon-button:hover { background: var(--folio-raised); color: var(--folio-text-title); } }
+.folio-icon-button:active:not(:disabled) { scale: 0.94; background: var(--folio-raised); }
+.folio-icon-button:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+.folio-icon-button:disabled, .folio-icon-button[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+
+/*
+ * A hit area for a control a component draws under 44px on its own: the class reaches 44 in each
+ * direction the control falls short, border included, without moving it. It takes the ::after, so a
+ * control that draws something there (an active dot) uses the tokens on its ::before instead.
+ */
+.folio-hit { position: relative; }
+.folio-hit::after { content: ''; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
+/* A brand tile that is a link by itself - a profile elsewhere, 36 or 40 to the eye - reaches 44 the
+   same way, wherever it is drawn (the tile clips its own overflow, so the area is the link's). */
+a:has(> folio-brand:only-child) { position: relative; }
+a:has(> folio-brand:only-child)::after { content: ''; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
+
+/*
+ * A 24px target for a link drawn as words that stands alone - a company's name after a role, a
+ * piece named as proof, a title in a table, an address - where the line is shorter than 24: the
+ * box reaches 24 by padding its negative margin takes back, so neither the line nor the row moves.
+ * A link inside a sentence does not need it (WCAG 2.5.8 excepts it).
+ *   <span class="tl__co"><a class="folio-target" href="...">Lumen Studio</a> · Contract</span>
+ */
+.folio-target {
+  --_pad: max(0px, calc((24px - 1lh) / 2));
+  display: inline-block;
+  padding-block: var(--_pad);
+  margin-block: calc(-1 * var(--_pad));
+}
 
 .folio-button[aria-busy='true'] { cursor: progress; }
 .folio-button[aria-busy='true']::before {
@@ -201,29 +312,46 @@
 @media (prefers-reduced-motion: reduce) { .folio-button[aria-busy='true']::before { animation-duration: 2.4s; } }
 
 /*
- * The way onward in a sentence or under a card: accent text, 500, and an arrow ICON (never a
- * typed arrow) that steps 3px forward on hover. No underline, ever.
+ * The way onward in a sentence or under a card: accent text, 600, and an arrow ICON (never a
+ * typed arrow) that steps 3px forward on hover in 150ms. No underline, ever. --small is the
+ * sheet's .lnk--s: 14px words and a 16px arrow, for a way onward beside a section's heading.
  *   <a class="folio-link" ...>Read the case study <folio-icon name="arrow" /></a>
  */
 .folio-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* A 24px target (WCAG 2.5.8): every use stands on its own line, so the box itself is the target. */
+  min-block-size: 24px;
+  /* The same on a <button> that opens something in place: none of the platform's button (the reset
+     layer already gives a button the font around it). */
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--folio-accent);
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
+  transition: color var(--folio-duration-small) var(--folio-ease-out);
 }
-.folio-link folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-.folio-link:hover { color: var(--folio-text-title); }
+.folio-link folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; transition: translate var(--folio-duration-small) var(--folio-ease-out); }
+.folio-link--small { font-size: 0.875rem; }
+.folio-link--small folio-icon { inline-size: 16px; block-size: 16px; }
+@media not all and (hover: none) and (pointer: coarse) {
+  .folio-link:hover { color: var(--folio-text-title); }
+  .folio-link:hover folio-icon { translate: var(--folio-hover-shift) 0; }
+}
 .folio-link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 6px; }
-.folio-link:hover folio-icon, .folio-link:focus-visible folio-icon { translate: var(--folio-hover-shift) 0; }
+.folio-link:focus-visible folio-icon { translate: var(--folio-hover-shift) 0; }
 
 /*
  * Fields on the public site. A field is a column: label above, the control, help or the error
- * below. The control's edge is 3:1 (--folio-control); hover darkens it to ink; focus draws the
- * sheet's accent ring 2px outside the edge. [aria-invalid="true"] draws the error edge (and an error ring), and
- * .folio-field__error says why underneath.
+ * below. An empty field is found by its edge alone, so the edge at rest is the 3:1 control ink
+ * (--folio-control, 3.5:1 on the page) where the sheet's .inp has the 1.5:1 hairline (WCAG 1.4.11);
+ * hover darkens it to the faint ink; focus draws the sheet's accent ring 2px outside the edge.
+ * [aria-invalid="true"] draws the error edge (and an error ring), and .folio-field__error says why
+ * underneath.
  *
  *   <div class="folio-field">
  *     <label class="folio-field__label" for="x">Your email</label>
@@ -245,7 +373,7 @@
   inline-size: 100%;
   min-block-size: var(--folio-control-height);
   padding: 0 14px;
-  border: 1px solid var(--folio-edge);
+  border: 1px solid var(--folio-control);
   border-radius: var(--folio-radius-control);
   /* The sheet's .inp sits on the page's own ground: white by day, the night's deepest at night. */
   background: var(--folio-bg);
@@ -253,27 +381,29 @@
   font: inherit;
   font-size: 0.9375rem;
   line-height: 1.3;
-  transition: border-color var(--folio-duration-small) var(--folio-ease), box-shadow var(--folio-duration-small) var(--folio-ease);
+  transition: border-color var(--folio-duration-small) var(--folio-ease-out), box-shadow var(--folio-duration-small) var(--folio-ease-out);
 }
-/* The sheet's .inp--area: 10 above and below, reading line height. */
-.folio-textarea { padding-block: 10px; min-block-size: 8rem; line-height: 1.5; resize: vertical; }
-/* The chevron is drawn by a mask in the text colour, so it follows the theme with no second image. */
-.folio-select { appearance: none; padding-inline-end: 40px; cursor: pointer; }
-.folio-select-wrap { position: relative; display: block; }
-.folio-select-wrap::after {
-  content: '';
-  position: absolute;
-  inset-inline-end: 12px;
-  inset-block-start: calc(50% - 9px);
-  inline-size: 18px;
-  block-size: 18px;
-  background: var(--folio-text-muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-  pointer-events: none;
+/* The sheet's textarea.inp: 12 above and below, at least 128 tall. Its line height is the field's
+   1.3, inherited from the one-line input; a message of several lines is read at 1.5 here. */
+.folio-textarea { padding-block: 12px; min-block-size: 8rem; line-height: 1.5; resize: vertical; }
+/* The sheet's .sel: a 10x5 caret in the muted ink, two half squares 15-20px from the end, on the
+   field itself, so it follows the theme. The sheet sets it 19px down a 44px field; here it is on the
+   field's middle at any height (a 38px filter bar's too). */
+.folio-select {
+  appearance: none;
+  padding-inline-end: 40px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--folio-text-muted) 50%), linear-gradient(135deg, var(--folio-text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
+/* The wrapper the old caret was drawn on, still in contact-forms: a block, so the select sits on no line. */
+.folio-select-wrap { display: block; }
 .folio-input::placeholder, .folio-textarea::placeholder { color: var(--folio-text-faint); }
-.folio-input:hover, .folio-textarea:hover, .folio-select:hover { border-color: var(--folio-control); }
+@media not all and (hover: none) and (pointer: coarse) {
+  .folio-input:hover, .folio-textarea:hover, .folio-select:hover { border-color: var(--folio-text-faint); }
+}
 .folio-input:focus, .folio-textarea:focus, .folio-select:focus {
   outline: 2px solid var(--folio-accent);
   outline-offset: 2px;
@@ -319,17 +449,23 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    background var(--folio-duration-small) var(--folio-ease),
-    border-color var(--folio-duration-small) var(--folio-ease),
-    color var(--folio-duration-small) var(--folio-ease);
+    background var(--folio-duration-small) var(--folio-ease-out),
+    border-color var(--folio-duration-small) var(--folio-ease-out),
+    color var(--folio-duration-small) var(--folio-ease-out),
+    scale var(--folio-duration-press) var(--folio-ease-out);
 }
-.folio-chip::after { content: ''; position: absolute; inset: -4px 0; }
-/* The sheet's .chip: 8 between the word and its count, the count in mono at 11, a press 0.97. */
+.folio-chip::after { content: ''; position: absolute; inset-inline: 0; inset-block: var(--folio-hit-block); }
+/* The sheet's .chip: 8 between the word and its count, a press 0.97 in 120ms with the hover edge.
+   The count is mono on the meta step (12.5, 11.5 on a phone) where the sheet has 11, the owner's
+   rule for every mono label. */
 .folio-chip { gap: 8px; line-height: 1; }
-.folio-chip small { font-family: var(--folio-font-mono); font-size: 0.6875rem; font-weight: inherit; color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
-.folio-chip:active { scale: 0.97; }
+/* The sheet draws the count at 70% of the chip's ink; on a chip at rest that is 3.4:1 (4.1 at night),
+   under AA at this size, so at rest the count is the faint ink (5.5:1, 5.4) and only on the chosen
+   chip, paper on ink, does it fade. */
+.folio-chip small { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: inherit; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
+.folio-chip:active { scale: 0.97; border-color: var(--folio-control); }
 .folio-chip folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; }
-.folio-chip:hover { border-color: var(--folio-control); color: var(--folio-text-title); }
+@media not all and (hover: none) and (pointer: coarse) { .folio-chip:hover { border-color: var(--folio-control); color: var(--folio-text-title); } }
 .folio-chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 .folio-chip:disabled, .folio-chip[aria-disabled='true'] { opacity: 0.45; pointer-events: none; }
 
@@ -352,9 +488,9 @@
   line-height: 1;
   white-space: nowrap;
   text-decoration: none;
-  transition: color var(--folio-duration-small) var(--folio-ease);
+  transition: color var(--folio-duration-small) var(--folio-ease-out);
 }
-a.folio-tag:hover { color: var(--folio-text-title); }
+@media not all and (hover: none) and (pointer: coarse) { a.folio-tag:hover { color: var(--folio-text-title); } }
 a.folio-tag:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 .folio-chip--on, .folio-chip[aria-pressed='true'], .folio-chip[aria-current]:not([aria-current='false']),
 .folio-chip[aria-checked='true'], .folio-chip[aria-selected='true'] {
@@ -362,6 +498,18 @@ a.folio-tag:focus-visible { outline: 2px solid var(--folio-accent); outline-offs
   background: var(--folio-text-title);
   color: var(--folio-bg);
 }
+:is(.folio-chip--on, .folio-chip[aria-pressed='true'], .folio-chip[aria-current]:not([aria-current='false']),
+.folio-chip[aria-checked='true'], .folio-chip[aria-selected='true']) small { color: inherit; opacity: 0.72; }
+
+/*
+ * A meta label: the sheet's .meta - Geist Mono on the meta step (12.5, 11.5 on a phone), tracked
+ * capitals in Latin and plain in Georgian (the tokens move under :lang(ka)), the faint ink; a <b>
+ * inside is the ink, an <i> is the dot between two parts with 8px either side.
+ *   <span class="folio-meta">Code <i>·</i> 2026</span>
+ */
+.folio-meta { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: 400; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+.folio-meta b { color: var(--folio-text-title); font-weight: 500; }
+.folio-meta i { font-style: normal; margin-inline: 8px; }
 
 /*
  * A skeleton: the shape of what is coming, in the raised colour, with a slow light passing over
@@ -385,12 +533,17 @@ a.folio-tag:focus-visible { outline: 2px solid var(--folio-accent); outline-offs
 :root { scrollbar-color: color-mix(in oklab, var(--folio-text-faint) 55%, transparent) transparent; }
 
 /*
- * Arrival. A page's content fades up 8px over the medium duration when the route changes -
- * the view transition carries the named parts, this carries the rest - and under reduced
- * motion the durations are 1ms, so nothing moves.
+ * Arrival. A page's content fades up 8px in the sheet's reveal, 240ms, when the route changes -
+ * the view transition carries the named parts, this carries the rest. Under reduced motion it only
+ * fades, in 120ms: nothing moves.
  */
 @keyframes folio-arrive { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
-main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-medium) var(--folio-ease) both; }
+main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-reveal) var(--folio-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  main > *:not(router-outlet) { animation: folio-fade-in 120ms var(--folio-ease-out) both; }
+  /* Pressed, nothing moves either: this wins over every press rule of the three, whatever its selector. */
+  .folio-button:active, .folio-chip:active, .folio-icon-button:active { translate: none !important; scale: none !important; }
+}
 
 
 /*

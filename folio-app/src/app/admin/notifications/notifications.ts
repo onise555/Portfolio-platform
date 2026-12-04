@@ -481,6 +481,8 @@ const POLL_MS = 3000;
         }
       </section>
 
+      <!-- The installation's list, every tenant's visitors in it: the administrator's alone (the API refuses anyone else). -->
+      @if (admin()) {
       <details class="panel supp" aria-labelledby="n-supp">
         <summary class="panel__title" id="n-supp">Addresses the site no longer emails <em class="note">for every portfolio on this installation</em></summary>
         <p class="field__help">Addresses nothing here writes to - the CV link included - because they bounced, complained or asked. Writing again to a dead address makes every later mail likelier to land in spam. This list is the installation’s, not this portfolio’s; it belongs with System › Delivery.</p>
@@ -536,6 +538,7 @@ const POLL_MS = 3000;
           </div>
         }
       </details>
+      }
     </div>
   `,
   styles: `
@@ -554,7 +557,8 @@ const POLL_MS = 3000;
     .sw input:disabled + i { opacity: 0.5; }
     .sw input:disabled { cursor: progress; }
     .lnk--bad { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--admin-danger); cursor: pointer; }
-    .n-more > summary { cursor: pointer; }
+    .n-more > summary { position: relative; cursor: pointer; }
+    .n-more > summary::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
 
     /* The channels at a glance (the sheet, section 18). */
     .ch__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
@@ -781,9 +785,8 @@ export class NotificationsScreen {
           () => { /* the steps fall back to Telegram's own expected address */ });
       }
     });
-    void this.loadSuppressions();
     void this.loadServer();
-    void this.access.check().then(a => { this.admin.set(a); if (a) void this.loadSent(); }, () => { /* no delivery card */ });
+    void this.access.check().then(a => { this.admin.set(a); if (a) { void this.loadSent(); void this.loadSuppressions(); } }, () => { /* no delivery card */ });
     inject(DestroyRef).onDestroy(() => this.stopLinking());
   }
 

@@ -65,12 +65,19 @@ LIST = r"""(() => {
     if (el.closest('[hidden], [inert], dialog:not([open])')) continue;
     // Inside a closed <details> only its summary is on screen; Chrome still lays the rest out
     // (content-visibility), so it has a box but nobody can press it.
-    if (el.closest('details:not([open])') && !el.closest('summary')) continue;
+    let shut = false;
+    for (let d = el.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) {
+      const own = d.querySelector(':scope > summary'); if (el !== d && !(own && own.contains(el))) { shut = true; break; }
+    }
+    if (shut) continue;
+    // Off the side of the page - a carousel's far card turned away - where no scroll reaches:
+    // the page never scrolls sideways, so nobody can press it there.
+    if (r.left + r.width / 2 < 0 || r.left + r.width / 2 > innerWidth) continue;
     const href = el.getAttribute('href') || '';
     if (/^(mailto|tel):|^https?:\/\/(?!localhost)/.test(href)) continue;
     // A skip link is there for the keyboard and shows only when focused; a button that has just
     // done its job ("Email copied") is the same button a moment after it was pressed.
-    if (/(^|\s)(skip|folio-skip)/.test(el.className || '') || /^skip to/i.test(words(el)) || /copied$/i.test(words(el))) continue;
+    if (/(^|\s)(skip|folio-skip)/.test(el.className || '') || /^skip to/i.test(words(el)) || /copied$|დაკოპირდა$/i.test(words(el))) continue;
     const w = words(el);
     const tag = el.tagName.toLowerCase();
     let sig = tag + '|' + (el.getAttribute('role') || '') + '|' + w + '|' + href + '|' + (el.name || '') + '|' + (el.type || '');
@@ -93,7 +100,11 @@ FIND = r"""(sig) => {
     if (el.closest('[hidden], [inert], dialog:not([open])')) continue;
     // Inside a closed <details> only its summary is on screen; Chrome still lays the rest out
     // (content-visibility), so it has a box but nobody can press it.
-    if (el.closest('details:not([open])') && !el.closest('summary')) continue;
+    let shut = false;
+    for (let d = el.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) {
+      const own = d.querySelector(':scope > summary'); if (el !== d && !(own && own.contains(el))) { shut = true; break; }
+    }
+    if (shut) continue;
     const href = el.getAttribute('href') || '';
     if (/^(mailto|tel):|^https?:\/\/(?!localhost)/.test(href)) continue;
     let s = el.tagName.toLowerCase() + '|' + (el.getAttribute('role') || '') + '|' + words(el) + '|' + href + '|' + (el.name || '') + '|' + (el.type || '');

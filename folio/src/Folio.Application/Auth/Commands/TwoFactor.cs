@@ -84,7 +84,7 @@ public sealed class EnableTwoFactorHandler : ICommandHandler<EnableTwoFactorComm
 
     public async Task<Result<RecoveryCodesDto>> Handle(EnableTwoFactorCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<RecoveryCodesDto>.Fail(actor.Error);
 
         if (!Totp.IsValid(c.Secret, c.Code, _clock.UtcNow))
@@ -125,7 +125,7 @@ public sealed class DisableTwoFactorHandler : ICommandHandler<DisableTwoFactorCo
 
     public async Task<Result<bool>> Handle(DisableTwoFactorCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         // Absent is answered before the confirmation is asked for, so an owner with nothing to
@@ -168,7 +168,7 @@ public sealed class RegenerateRecoveryCodesHandler
 
     public async Task<Result<RecoveryCodesDto>> Handle(RegenerateRecoveryCodesCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<RecoveryCodesDto>.Fail(actor.Error);
 
         if (!actor.Value.TwoFactorEnabled)

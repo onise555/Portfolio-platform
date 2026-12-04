@@ -40,7 +40,7 @@ public sealed class BeginPasskeyRegistrationHandler
     public async Task<Result<CeremonyStartDto>> Handle(
         BeginPasskeyRegistrationCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<CeremonyStartDto>.Fail(actor.Error);
 
         var started = await _ceremony.BeginRegistration(actor.Value, ct);
@@ -70,7 +70,7 @@ public sealed class CompletePasskeyRegistrationHandler
 
     public async Task<Result<bool>> Handle(CompletePasskeyRegistrationCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var credential = await _ceremony.CompleteRegistration(c.Handle, c.ResponseJson, ct);
@@ -173,7 +173,7 @@ public sealed class ListPasskeysHandler : IQueryHandler<ListPasskeysQuery, IRead
 
     public async Task<Result<IReadOnlyList<PasskeyDto>>> Handle(ListPasskeysQuery q, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, q.ActorId, ct);
         if (actor.IsFailure) return Result<IReadOnlyList<PasskeyDto>>.Fail(actor.Error);
 
         // The public key is deliberately not returned. It is not secret, but nothing a client
@@ -199,7 +199,7 @@ public sealed class RemovePasskeyHandler : ICommandHandler<RemovePasskeyCommand,
 
     public async Task<Result<bool>> Handle(RemovePasskeyCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         byte[] credentialId;
@@ -242,7 +242,7 @@ public sealed class RenamePasskeyHandler : ICommandHandler<RenamePasskeyCommand,
 
     public async Task<Result<bool>> Handle(RenamePasskeyCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         byte[] credentialId;

@@ -192,6 +192,12 @@ public static class WebPushTests
                 "a push service answering 410 means the browser is gone, which is not a failure to retry");
         }
 
+        var linked = JsonDocument.Parse(WebPushSender.Payload("New feedback",
+            "Tamar B. (Art director) · private note\nLoved the storyboard.\n\nOpen it in the admin: https://onise.dev/admin/feedback/7")).RootElement;
+        Check.True(linked.GetProperty("url").GetString() == "https://onise.dev/admin/feedback/7"
+                   && linked.GetProperty("body").GetString() == "Tamar B. (Art director) · private note. Loved the storyboard.",
+            $"a notice's own link is where a click goes, and its lines are said as one ({linked.GetProperty("body").GetString()})");
+
         var longBody = string.Concat(Enumerable.Repeat("A sentence that goes on. ", 400));
         var payload = WebPushSender.Payload("Subject", longBody);
         Check.True(payload.Length <= WebPushCrypto.MaxPlaintext

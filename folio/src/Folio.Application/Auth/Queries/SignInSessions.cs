@@ -37,7 +37,7 @@ public sealed class ListSignInSessionsHandler
     public async Task<Result<IReadOnlyList<SignInSessionDto>>> Handle(
         ListSignInSessionsQuery q, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, q.ActorId, ct);
         if (actor.IsFailure) return Result<IReadOnlyList<SignInSessionDto>>.Fail(actor.Error);
 
         var now = _clock.UtcNow;

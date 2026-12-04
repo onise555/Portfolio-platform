@@ -6,31 +6,36 @@
  * picture without a quirk of its own competing with the work. Georgian - which Geist does not cover -
  * comes from Noto Sans Georgian on the same line at the same size, chosen per glyph.
  *
- * `local()` means a font already installed is used without a download; otherwise the same
- * families arrive from Google Fonts (index.html), named next in each stack, so the browser falls
- * through per glyph. A `url()` to /fonts would be a 404 on every page until the files are
- * self-hosted, so none is declared.
+ * `local()` means a font already installed is used without a download. Geist and Geist Mono are
+ * served from here (/fonts, the variable woff2 of the `geist` package 1.7.2, SIL OFL - the licence
+ * is beside them); the file name carries the version because /fonts is cached for a year. Noto
+ * Sans Georgian still arrives from Google Fonts (index.html), named next in the stack.
  */
 
 @font-face {
   font-family: "Folio Sans";
-  src: local("Geist");
+  src: local("Geist"), url("/fonts/geist-1.7.2.woff2") format("woff2");
   font-weight: 100 900;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212;
+  /* Everything but the Georgian blocks the next face takes: the file carries Latin, its extensions,
+     Cyrillic, arrows and the signs; a glyph it lacks falls to the next family in the stack. */
+  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Folio Sans";
   src: local("Noto Sans Georgian");
-  font-weight: 400 700;
+  /* The same weight range as the Geist face, though Noto draws 400-700: faces join into one family
+     by unicode-range only when their descriptors match. With 400 700 here a 600 heading chose this
+     face alone, and every Latin letter fell past Geist to the next family in the stack. */
+  font-weight: 100 900;
   unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Folio Mono";
-  src: local("Geist Mono");
+  src: local("Geist Mono"), url("/fonts/geist-mono-1.7.2.woff2") format("woff2");
   font-weight: 400 500;
   font-display: swap;
 }
@@ -38,7 +43,9 @@
 :root {
   --folio-font-display: "Folio Sans", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
   --folio-font-text: "Folio Sans", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
-  --folio-font-mono: "Folio Mono", "Geist Mono", ui-monospace, monospace;
+  /* A Georgian word in a mono meta label falls through Geist Mono, which has no Georgian, to Noto
+     Sans Georgian at the same size, as the sheet sets it - not to the platform's monospace. */
+  --folio-font-mono: "Folio Mono", "Geist Mono", ui-monospace, "Noto Sans Georgian", monospace;
 }
 
 @layer base {
@@ -72,18 +79,23 @@
   p { text-wrap: pretty; max-width: var(--folio-measure); }
 
   /* A link never grows a line on hover - the colour shifts, nothing else moves. In running
-     text a link is weight 600, so it reads as a link without leaning on colour alone; a
+     text a link is the cobalt, as the sheet's .prose a is, and weight 600 where the sheet says
+     500: the cobalt is 2.3:1 against the reading ink, under the 3:1 that would let colour alone
+     say "link" (WCAG 1.4.1), so the weight says it too. Hover inks it, as .folio-link does. A
      component that styles its own links (nav, cards, buttons) overrides all of this. */
   a {
     color: inherit;
     text-decoration: none;
-    transition: color var(--folio-duration-small) var(--folio-ease);
+    transition: color var(--folio-duration-small) var(--folio-ease-out);
   }
-  a:hover { color: var(--folio-accent); }
   :where(p, dd, figcaption, blockquote, small, label) > a:not([class]),
-  .folio-prose a:not([class]) { font-weight: 600; color: var(--folio-text-title); }
-  :where(p, dd, figcaption, blockquote, small, label) > a:not([class]):hover,
-  .folio-prose a:not([class]):hover { color: var(--folio-accent); }
+  .folio-prose a:not([class]) { font-weight: 600; color: var(--folio-accent); }
+  /* Not on a touch screen: under a finger a tapped link would stay inked (styles.css says why). */
+  @media not all and (hover: none) and (pointer: coarse) {
+    a:hover { color: var(--folio-accent); }
+    :where(p, dd, figcaption, blockquote, small, label) > a:not([class]):hover,
+    .folio-prose a:not([class]):hover { color: var(--folio-text-title); }
+  }
 
   ::selection { background: color-mix(in oklab, var(--folio-accent) 24%, transparent); color: var(--folio-text-title); }
 

@@ -235,7 +235,7 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
 
         return Result<MediaAsset>.Ok(new MediaAsset(
             MediaId.New(), ownerId, kind, storageKey.Trim(), altText?.Trim(), width, height,
-            focalX, focalY, durationMs, Clean(placeholder), bytes, Clean(contentType),
+            focalX, focalY, durationMs, OptionalText.Clean(placeholder), bytes, OptionalText.Clean(contentType),
             encodings.ToList()));
     }
 
@@ -302,7 +302,7 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         Width = width;
         Height = height;
         Bytes = bytes;
-        ContentType = Clean(contentType);
+        ContentType = OptionalText.Clean(contentType);
         DurationMs = durationMs;
         Placeholder = null;
         _rendition = kind == MediaKind.Image ? MediaRendition.Pending() : MediaRendition.Served();
@@ -373,11 +373,11 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         if (digest is not null && (digest.Length != 64 || !digest.All(Uri.IsHexDigit)))
             return Result.Fail(new Error("media.checksum", "A checksum is 64 hexadecimal characters."));
 
-        Title = Clean(title);
+        Title = OptionalText.Clean(title);
         OriginalFileName = fileName;
         Checksum = digest;
-        License = Clean(license);
-        Attribution = Clean(attribution);
+        License = OptionalText.Clean(license);
+        Attribution = OptionalText.Clean(attribution);
         return Result.Ok();
     }
 
@@ -406,7 +406,7 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         var check = ValidatePlaceholder(placeholder);
         if (check.IsFailure) return check;
 
-        Placeholder = Clean(placeholder);
+        Placeholder = OptionalText.Clean(placeholder);
         return Result.Ok();
     }
 
@@ -421,7 +421,7 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         if (check.IsFailure) return check;
 
         Bytes = bytes;
-        ContentType = Clean(contentType);
+        ContentType = OptionalText.Clean(contentType);
         return Result.Ok();
     }
 
@@ -493,7 +493,7 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         if (bytes is { } size && size <= 0)
             return Result.Fail(new Error("media.bytes", "Byte size must be greater than zero."));
 
-        var type = Clean(contentType);
+        var type = OptionalText.Clean(contentType);
         if (type is not null && (type.Length > MaxContentType || !type.Contains('/')))
             return Result.Fail(new Error("media.content_type",
                 $"Content type must read as type/subtype (max {MaxContentType} chars)."));
@@ -512,7 +512,4 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
 
         return Result.Ok();
     }
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

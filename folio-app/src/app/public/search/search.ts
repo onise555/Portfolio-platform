@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, Injectable, computed, effect, inject, signal, viewChild
+  ChangeDetectionStrategy, Component, ElementRef, Injectable, Injector, afterNextRender, computed, effect, inject, signal, viewChild
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -179,6 +179,8 @@ const PAGE_SIZE = 10;
   `
 })
 export class Search {
+  /** For afterNextRender outside the constructor: a focus moved once the view is drawn. */
+  private readonly injector = inject(Injector);
   readonly state = inject(SearchState);
   private readonly api = inject(PortfolioApi);
   private readonly site = inject(SiteStore);
@@ -308,7 +310,7 @@ export class Search {
       if (!this.state.open()) return;
       this.returnTo = this.document.activeElement as HTMLElement | null;
       this.page.set(1);
-      setTimeout(() => this.box()?.nativeElement.focus());
+      afterNextRender(() => this.box()?.nativeElement.focus(), { injector: this.injector });
     });
   }
 

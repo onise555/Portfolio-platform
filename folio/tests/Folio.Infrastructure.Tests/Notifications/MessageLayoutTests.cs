@@ -32,6 +32,24 @@ public static class MessageLayoutTests
         Check.True(!html.Contains("<img", StringComparison.Ordinal) && !html.Contains("<link", StringComparison.Ordinal) && !html.Contains("src=", StringComparison.Ordinal),
             "nothing is loaded from anywhere, so nothing tracks the reader");
 
+        Check.True(MailLayout.Html("Your week, 20 Jul to 26 Jul", "The link works for about 60 minutes.", "Folio", "a@b.c").Contains("20&#160;Jul to 26&#160;Jul", StringComparison.Ordinal)
+                   && MailLayout.Html("S", "The link works for about 60 minutes.", "Folio", "a@b.c").Contains("60&#160;minutes", StringComparison.Ordinal),
+            "a number keeps the word after it on its line, in the heading and the words");
+
+        var listed = MailLayout.Html("Your Folio account has a new address", "Dato A. (Founder) · testimonial · ★★★★★", "Folio", "a@b.c");
+        Check.True(listed.Contains("(Founder)&#160;&#183;&#160;testimonial&#160;&#183;&#160;★★★★★", StringComparison.Ordinal),
+            "a list's separator never ends a line");
+        Check.True(listed.Contains("a new&#160;address</h1>", StringComparison.Ordinal),
+            "and a heading never leaves its last word alone on a line");
+
+        var suffixed = MailLayout.Html("ახალი შესვლა თქვენს Folio-ს ანგარიშში", "DE, www.linkedin.com-იდან, 8 min. https://folio.example/a-b", "Folio", "a@b.c");
+        Check.True(suffixed.Contains("<span style=\"white-space:nowrap\">Folio-ს</span>&#160;ანგარიშში", StringComparison.Ordinal)
+                   && suffixed.Contains("<span style=\"white-space:nowrap\">www.linkedin.com-იდან</span>", StringComparison.Ordinal)
+                   && suffixed.Contains("href=\"https://folio.example/a-b\"", StringComparison.Ordinal),
+            "a Latin word keeps its Georgian case ending on its line, and an address is left whole");
+        Check.True(MailLayout.Html("კეთილი იყოს თქვენი მობრძანება Folio-ში", "x", "Folio", "a@b.c").Contains("მობრძანება&#160;<span style=\"white-space:nowrap\">Folio-ში</span></h1>", StringComparison.Ordinal),
+            "and the heading's glue never lands inside the markup that keeps it");
+
         var labelled = MailLayout.Html("Welcome", "Your account is ready.\n\nOpen the admin: https://folio.example/admin", "Folio", "a@b.c");
         Check.True(labelled.Contains(">Open the admin</a>", StringComparison.Ordinal), "a \"Label: address\" line becomes a button with that label");
         Check.True(!labelled.Contains("Open the admin: https://", StringComparison.Ordinal), "and the line itself is not printed as well");
@@ -57,6 +75,27 @@ public static class MessageLayoutTests
         var georgianSms = SmsText.Compose("ახალი გამოხმაურება", "თამარ ბ. · პირადი შენიშვნა\n\nმომეწონა სცენარის დაფა. ვისაუბროთ სერიაზე?\n\nადმინში გახსნა: https://onise.dev/admin/feedback/1");
         Check.True(georgianSms.Length <= 134 && georgianSms.EndsWith("https://onise.dev/admin/feedback/1", StringComparison.Ordinal),
             $"a Georgian SMS counts in UCS-2 and still keeps its link ({georgianSms.Length} characters)");
+
+        Check.True(englishSms.Contains("private note. Contact: tamar.b@example.com.", StringComparison.Ordinal),
+            $"its lines are said as sentences, not run together ({englishSms})");
+        var words = englishSms[..englishSms.IndexOf(" https://", StringComparison.Ordinal)];
+        var lastWord = words.Split(' ')[^1].TrimEnd('.');
+        Check.True("Tamar B. (Art director) private note Contact: tamar.b@example.com Loved the storyboard for Signal Loss. Could we talk about a series of three for spring?"
+                .Split(' ').Select(w => w.TrimEnd('.', '?')).Contains(lastWord, StringComparer.Ordinal),
+            $"and the cut falls between words, a whole sentence ending on its full stop ({words})");
+
+        var shortLinkKa = SmsText.Compose("ახალი შესვლა თქვენს Folio-ს ანგარიშში",
+            "თქვენს ანგარიშში შევიდნენ: iPhone · Safari, Tbilisi, GE. თუ ეს თქვენ იყავით, არაფერია გასაკეთებელი.\n\nნახეთ, სად ხართ შესული: http://localhost:4200/admin/account#sessions");
+        Check.True(shortLinkKa.StartsWith("ახალი შესვლა თქვენს Folio-ს ანგარიშში: თქვენს ანგარიშში", StringComparison.Ordinal)
+                   && shortLinkKa.Length is > 70 and <= 134,
+            $"a Georgian notice whose link leaves room for less than its subject takes two messages, not one that says nothing ({shortLinkKa.Length}: {shortLinkKa})");
+
+        Check.True(SmsText.Compose("New feedback", "Dato A. · testimonial · ★★★★☆\n\nGood.").StartsWith("New feedback: Dato A. - testimonial - 4/5. Good.", StringComparison.Ordinal),
+            "and a row of stars is said as the score it draws");
+
+        var build = SmsText.Compose("A build failed", "The \"verify\" workflow failed.\nhttps://github.com/onise/folio/actions/runs/42");
+        Check.True(build == "A build failed: The \"verify\" workflow failed. https://github.com/onise/folio/actions/runs/42",
+            $"a closing line that is an address is the link, kept whole at the end ({build})");
 
         var shortSms = SmsText.Compose("Somebody opened your link", "\"For Lumen Studio\" was opened again.");
         Check.True(string.Equals(shortSms, "Somebody opened your link: \"For Lumen Studio\" was opened again.", StringComparison.Ordinal),

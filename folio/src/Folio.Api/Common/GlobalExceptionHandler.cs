@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Folio.Domain.Common;
 using Folio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
@@ -30,6 +31,11 @@ namespace Folio.Api.Common;
 /// where retrying is right, and told an operator "the application is broken" about the one case
 /// where it is not. The provider-specific knowledge of what "unreachable" looks like lives in
 /// <see cref="DatabaseUnavailable"/>, beside the providers.</para>
+///
+/// <para>Every fault is logged here, once, at the level it deserves - a malformed request as a
+/// Warning, an outage and a fault as an Error. The framework's own "An unhandled exception has
+/// occurred" line is switched off in appsettings (ExceptionHandlerMiddleware: Fatal), because it
+/// logged the same exceptions again at Error, malformed requests included.</para>
 /// </summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
@@ -39,6 +45,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
     public static readonly Error Unavailable = new("db.unavailable",
         "The database could not be reached. Retry in a few seconds.");
+
+    private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(100);
 
     private readonly ILogger<GlobalExceptionHandler> _logger;
 
@@ -52,6 +60,10 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var problem = exception switch
         {
             BadHttpRequestException malformed => Malformed(httpContext, malformed, traceId),
+            // A form route sent no body or no form type: the framework says so with an
+            // InvalidOperationException rather than a BadHttpRequestException, and it answered 500.
+            InvalidOperationException formless when NotAForm(formless) => Malformed(httpContext,
+                new BadHttpRequestException(formless.Message, StatusCodes.Status415UnsupportedMediaType, formless), traceId),
             _ when DatabaseUnavailable.Matches(exception) => DatabaseDown(httpContext, exception, traceId),
             _ => Unexpected(httpContext, exception, traceId),
         };
@@ -66,6 +78,14 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     }
 
     /// <summary>
+    /// Thrown by the framework's own form reader (FormFeature.ReadForm) when a route that takes a
+    /// file is called without a form - no body, or a body that is not multipart. Recognised by
+    /// where it was thrown, not by its words.
+    /// </summary>
+    internal static bool NotAForm(InvalidOperationException exception) =>
+        exception.TargetSite?.DeclaringType?.FullName == "Microsoft.AspNetCore.Http.Features.FormFeature";
+
+    /// <summary>
     /// The caller sent something the framework could not read. Logged at Warning, because a
     /// refused malformed request is the system working rather than failing.
     ///
@@ -78,23 +98,65 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             "Malformed request on {Method} {Path}: {Reason} (trace {TraceId}).",
             context.Request.Method, context.Request.Path, exception.Message, traceId);
 
+        // A body in a format the route does not read is thrown as one of these too, with 415.
+        var error = exception.StatusCode == StatusCodes.Status415UnsupportedMediaType
+            ? HttpErrors.UnsupportedMediaType
+            : HttpErrors.Malformed;
+
         return new ProblemDetails
         {
-            Title = "The request could not be read.",
-            // The framework's own message names the parameter it wanted, which is the one thing
-            // the caller needs and cannot guess. It describes the request, never the system.
-            //
-            // The inner one is added when there is one, because the framework's stops at "could
-            // not be read as JSON" and the reason sits underneath it. Since this API refuses a
-            // member it does not know, that reason is usually the name of the member - and
-            // without it the caller is told their body is wrong and not which part. That is the
-            // difference between a fixable error and a puzzle.
-            Detail = exception.InnerException is JsonException inner
-                ? $"{exception.Message} {inner.Message}"
-                : exception.Message,
+            Title = ApiResults.Describe(error.Code).Title,
+            Detail = Sentence(exception),
             Status = exception.StatusCode,
-            Extensions = { ["code"] = "request.malformed", ["traceId"] = traceId }
+            Extensions = { ["code"] = error.Code, ["traceId"] = traceId }
         };
+    }
+
+    /// <summary>
+    /// What was wrong with the request, as one sentence that names the part and what to send.
+    ///
+    /// <para>The part is the one thing the caller needs and cannot guess, and the framework knows
+    /// it: the member this API does not take (it refuses unknown members, so that is the usual
+    /// reason), the member whose value is the wrong type, the parameter that was missing. Its own
+    /// message said so in two sentences of .NET - "Failed to read parameter "SignInRequest r"
+    /// from the request body as JSON. The JSON property 'title' could not be mapped to any .NET
+    /// member contained in type 'Folio.Api.Requests.SignInRequest'." - naming a C# type the
+    /// caller never sees. The part is kept and the type is not.</para>
+    /// </summary>
+    internal static string Sentence(BadHttpRequestException exception)
+    {
+        if (exception.StatusCode == StatusCodes.Status415UnsupportedMediaType)
+            return HttpErrors.UnsupportedMediaType.Message;
+        if (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            return "The body is larger than this address takes; send a smaller one.";
+
+        if (exception.InnerException is JsonException json)
+        {
+            var unknown = Regex.Match(json.Message, "The JSON property '(?<name>[^']+)' could not be mapped", RegexOptions.None, Patience);
+            if (unknown.Success)
+                return $"The body has a member this address does not take, '{unknown.Groups["name"].Value}'; remove it and send it again.";
+
+            var member = json.Path is { Length: > 2 } path && path.StartsWith("$.", StringComparison.Ordinal) ? path[2..] : null;
+            if (member is not null && json.Message.Contains("could not be converted", StringComparison.Ordinal))
+                return $"The body's '{member}' is not the type this address takes; send it as the OpenAPI document describes.";
+
+            return json.Path is "$" && json.Message.Contains("could not be converted", StringComparison.Ordinal)
+                ? "The body is not a JSON object; send one with the members this address takes."
+                : "The body is not valid JSON; send a complete JSON object.";
+        }
+
+        if (exception.Message.Contains("no body was provided", StringComparison.Ordinal))
+            return "This address needs a JSON body; send one with the members it takes.";
+
+        var required = Regex.Match(exception.Message, "Required parameter \"(?:\\S+ )?(?<name>[^\"]+)\" was not provided", RegexOptions.None, Patience);
+        if (required.Success)
+            return $"'{required.Groups["name"].Value}' is required; add it to the request.";
+
+        var unbound = Regex.Match(exception.Message, "Failed to bind parameter \"(?:\\S+ )?(?<name>[^\"]+)\" from \"(?<value>[^\"]*)\"", RegexOptions.None, Patience);
+        if (unbound.Success)
+            return $"'{unbound.Groups["value"].Value}' is not a value '{unbound.Groups["name"].Value}' takes; send one of the right type.";
+
+        return HttpErrors.Malformed.Message;
     }
 
     /// <summary>

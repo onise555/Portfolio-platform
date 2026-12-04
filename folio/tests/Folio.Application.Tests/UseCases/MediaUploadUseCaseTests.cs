@@ -29,8 +29,9 @@ public static class MediaUploadUseCaseTests
             $"an upload begins with its receipt ({(begun.IsFailure ? begun.Error.Code : "ok")})");
         var id = begun.Value.Id;
 
-        var bytes = new byte[size];
-        new Random(7).NextBytes(bytes);
+        // Bytes that differ from each other and from one run to the next not at all: a pattern,
+        // not a generator, since nothing here is about chance.
+        var bytes = Enumerable.Range(0, size).Select(i => (byte)(i * 31 + 7)).ToArray();
         bytes[0] = 0x89; bytes[1] = 0x50; bytes[2] = 0x4E; bytes[3] = 0x47;
 
         var receive = new ReceiveMediaUploadPartHandler(w.Uploads, w.Staging, w.Uow);

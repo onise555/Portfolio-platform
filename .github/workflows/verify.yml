@@ -162,8 +162,9 @@ jobs:
   # The Angular workspace. The guardrails above read its source - FIELD-COVERAGE, the routes - but
   # nothing compiled it, so a template that no longer type-checks against the API's schema was
   # green here. The production configuration, because it is the one that deploys: it adds the
-  # SSR server bundle and the budgets the development build skips. Karma is not run: the only
-  # spec is the one the CLI scaffolded, and it still looks for "Hello, folio-app".
+  # SSR server bundle and the budgets the development build skips. Then the unit specs, headless:
+  # the document shell, and the server render's backend (what a request reaches and what the
+  # transfer cache may keep - the reason Home stood empty on a phone while it read twice).
   frontend:
     runs-on: ubuntu-latest
 
@@ -186,5 +187,14 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # The .NET gate's twin, for what the site runs: a known vulnerability in a package the server
+      # bundle or the browser loads fails the run. Build tooling is left out (--omit=dev); what is
+      # left there sits in the CLI's package fetcher, which only `ng add`/`ng update` use.
+      - name: Vulnerable packages
+        run: npm audit --omit=dev --audit-level=low
+
       - name: Production build
         run: npx ng build
+
+      - name: Unit specs
+        run: npx ng test --watch=false --browsers=ChromeHeadless

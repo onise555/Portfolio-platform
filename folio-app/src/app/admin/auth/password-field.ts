@@ -28,6 +28,8 @@ import { Icon } from 'design';
   styles: `
     :host { position: relative; display: block; min-inline-size: 0; }
     :host ::ng-deep input { padding-inline-end: 48px; }
+    /* Drawn at 36 inside the 44px field, pressed at 44 - to the field's own edges. */
+    .reveal::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .reveal {
       position: absolute; inset-block-start: 4px; inset-inline-end: 4px;
       display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px;

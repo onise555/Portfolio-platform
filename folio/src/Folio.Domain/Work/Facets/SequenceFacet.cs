@@ -107,14 +107,11 @@ public sealed record Panel
                 "Duration must be between 100 and 60000 ms."));
 
         return Result<Panel>.Ok(new Panel(
-            order, image, shotNumber.Trim(), Clean(slugline), Clean(action), Clean(dialogue),
-            Clean(cameraNote), lensMm, durationMs, @out, deliveredShot));
+            order, image, shotNumber.Trim(), OptionalText.Clean(slugline), OptionalText.Clean(action), OptionalText.Clean(dialogue),
+            OptionalText.Clean(cameraNote), lensMm, durationMs, @out, deliveredShot));
     }
 
     private static Result<Panel> Fail(Error error) => Result<Panel>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 /// <summary>
@@ -197,11 +194,8 @@ public sealed record SequenceFacet : WorkFacet
                 $"Board note is at most {MaxBoardNote} chars."));
 
         return Result<SequenceFacet>.Ok(new SequenceFacet(
-            ordered, aspect, frameRate, Clean(boardNote)));
+            ordered, aspect, frameRate, OptionalText.Clean(boardNote)));
     }
 
     private static Result<SequenceFacet> Fail(Error error) => Result<SequenceFacet>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

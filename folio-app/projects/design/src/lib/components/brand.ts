@@ -45,22 +45,29 @@ import {
     }
   `,
   styles: `
-    /* The tile: 28 / 36 / 44px (--brand-size), the raised ground and a hairline in both themes,
-       a small corner (--folio-radius-tile) - the glyph alone carries the brand's colour. */
+    /* The tile: --brand-size square, the surface and the control edge in both themes - the glyph
+       alone carries the brand's colour. The corner and the glyph step with the size as the sheet's
+       .tile does - 40 is 10 round with a 22 glyph, 36 is 9 with 22, 32 is 8 with 18, 28 is 7 with
+       16 - and the glyph is always a whole, even number of pixels (24 has 14), so its strokes stay
+       sharp: four sevenths of the tile to the nearest 2px, at least the tile less 14, at most 22. */
     :host {
       display: inline-grid;
       place-items: center;
       inline-size: var(--brand-size, 28px);
       block-size: var(--brand-size, 28px);
-      border-radius: var(--brand-radius, var(--folio-radius-tile));
+      border-radius: var(--brand-radius, calc(var(--brand-size, 28px) / 4));
       border: 1px solid var(--folio-edge);
       background: var(--folio-surface);
       color: var(--brand-ink, var(--folio-text));
       flex-shrink: 0;
       overflow: hidden;
     }
-    svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
-    img { inline-size: 64%; block-size: 64%; object-fit: contain; display: block; }
+    svg, img { inline-size: min(22px, max(56%, calc(var(--brand-size, 28px) - 14px))); block-size: auto; aspect-ratio: 1; display: block; }
+    @supports (inline-size: round(nearest, 15px, 2px)) {
+      svg, img { inline-size: min(22px, max(calc(var(--brand-size, 28px) - 14px), round(nearest, calc(var(--brand-size, 28px) * 4 / 7), 2px))); }
+    }
+    svg { fill: currentColor; }
+    img { object-fit: contain; }
     :host-context([data-theme='dark']) { color: var(--brand-ink-dark, var(--folio-text)); }
     /* In a dark band (tokens.css) the tile is at night whatever the page is. */
     :host-context(.folio-band-dark), :host-context([data-band='dark']) { color: var(--brand-ink-dark, var(--folio-text)); }

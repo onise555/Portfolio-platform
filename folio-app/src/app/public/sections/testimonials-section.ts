@@ -80,14 +80,18 @@ import { TPipe } from '../copy-pipe';
     </div>
   `,
   styles: `
+    /* Columns by the room the section has, not by the window: the same section draws in the
+       admin's 375-wide share preview, where the window's width said three and the cards were
+       cut to a word a line. */
+    :host { display: block; container-type: inline-size; }
     .quotes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-    @media (max-width: 900px) { .quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 600px) { .quotes { grid-template-columns: minmax(0, 1fr); } }
+    @container (max-width: 860px) { .quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @container (max-width: 560px) { .quotes { grid-template-columns: minmax(0, 1fr); } }
     :host(.section--teaser) .quotes { grid-template-columns: minmax(0, 1fr); max-inline-size: 640px; }
 
     /* The card: the page's ground in a hairline, 14 round, 20 inside (16 on a phone). */
     .quote { display: grid; gap: 16px; align-content: start; padding: 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-bg); }
-    @media (max-width: 600px) { .quote { padding: 16px; } }
+    @container (max-width: 560px) { .quote { padding: 16px; } }
     .quote__figure { margin: 0; display: grid; gap: 16px; }
     .quote__body { margin: 0; }
     .quote__body p { margin: 0; font-size: 1.03125rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; }

@@ -47,7 +47,7 @@ public static class OpenGraphCardTests
             Check.True(message is not null, "publishing wrote WorkItemPublished to the outbox");
             if (message is null) return;
 
-            await Deliver(harness, storage, message, clock);
+            await Deliver(harness, storage, message);
 
             MediaId? card;
             await using (var db = harness.NewContext())
@@ -95,7 +95,7 @@ public static class OpenGraphCardTests
 
             // At-least-once delivery: the same event again finds the first answer.
             var assets = await Count(harness);
-            await Deliver(harness, storage, message, clock);
+            await Deliver(harness, storage, message);
             Check.True(await Count(harness) == assets,
                 "a second delivery of the same event draws nothing - the page already has its picture");
 
@@ -112,7 +112,7 @@ public static class OpenGraphCardTests
             }
 
             var second = await Message(harness, nameof(WorkItemPublished), deliberate.Id.Value);
-            if (second is not null) await Deliver(harness, storage, second, clock);
+            if (second is not null) await Deliver(harness, storage, second);
 
             await using (var db = harness.NewContext())
             {
@@ -153,12 +153,91 @@ public static class OpenGraphCardTests
                         "drawn at the same size with the name as its title");
                 }
             }
+
+            await CardsGoWithTheirPieces(harness, storage, clock, item.Id, card.Value, portfolio, owner);
         }
         finally
         {
             try { Directory.Delete(root, recursive: true); }
             catch (IOException) { /* a temp directory is not a finding */ }
         }
+    }
+
+    /// <summary>
+    /// A piece deleted for good takes its drawn card along - the row and the file - and leaves a
+    /// photograph the owner chose where it is. Found on the verify instance, where every published
+    /// and deleted test piece had left a card behind in the library.
+    /// </summary>
+    private static async Task CardsGoWithTheirPieces(
+        SqliteHarness harness, LocalMediaStorage storage, FixedClock clock,
+        WorkItemId pieceId, MediaId card, Portfolio portfolio, Domain.Users.User owner)
+    {
+        Check.Section("SEO / a piece deleted for good takes its drawn card along");
+
+        string cardKey;
+        await using (var db = harness.NewContext())
+        {
+            cardKey = (await db.MediaAssets.SingleAsync(m => m.Id == card)).StorageKey;
+            var piece = await db.WorkItems.SingleAsync(w => w.Id == pieceId);
+            piece.MarkDeleted(clock);
+            db.WorkItems.Remove(piece);
+            await db.SaveChangesAsync();
+        }
+
+        var deleted = await Message(harness, nameof(WorkItemDeleted), pieceId.Value);
+        Check.True(deleted is not null && deleted.Payload.Contains(card.Value.ToString(), StringComparison.OrdinalIgnoreCase),
+            "the delete names the picture the piece was shared with");
+        if (deleted is null) return;
+
+        await Clean(harness, storage, deleted);
+
+        await using (var db = harness.NewContext())
+        {
+            Check.True(!await db.MediaAssets.AnyAsync(m => m.Id == card), "the card leaves the library");
+            await using var file = await storage.Open(cardKey, CancellationToken.None);
+            Check.True(file is null, "and its file leaves the disk");
+        }
+
+        await Clean(harness, storage, deleted);
+        Check.True(true, "a second delivery finds it gone and does nothing");
+
+        // A photograph the owner chose as the share image: the same size, but not drawn here.
+        var photo = MediaAsset.Create(owner.Id, MediaKind.Image, "og-tests/harbour.jpg", "A harbour at dusk",
+            OpenGraphCard.Width, OpenGraphCard.Height).Value;
+        var chosenBy = Some.WorkItem().In(portfolio.Id).At("photo-shared").Titled("Photo shared").Published(clock).Build();
+        chosenBy.UpdateSeo(SeoMetadata.Create(null, null, photo.Id).Value);
+
+        await using (var db = harness.NewContext())
+        {
+            db.MediaAssets.Add(photo);
+            db.WorkItems.Add(chosenBy);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var piece = await db.WorkItems.SingleAsync(w => w.Id == chosenBy.Id);
+            piece.MarkDeleted(clock);
+            db.WorkItems.Remove(piece);
+            await db.SaveChangesAsync();
+        }
+
+        var second = await Message(harness, nameof(WorkItemDeleted), chosenBy.Id.Value);
+        if (second is not null) await Clean(harness, storage, second);
+
+        await using (var db = harness.NewContext())
+        {
+            Check.True(await db.MediaAssets.AnyAsync(m => m.Id == photo.Id),
+                "a photograph the owner chose stays: it is theirs, not a by-product of the piece");
+        }
+    }
+
+    private static async Task Clean(SqliteHarness harness, LocalMediaStorage storage, OutboxMessage message)
+    {
+        await using var db = harness.NewContext();
+        var handler = new WorkItemDeletedCardCleanup(db, new Persistence.ReferenceGuard(db), storage,
+            NullLogger<WorkItemDeletedCardCleanup>.Instance);
+        await handler.Handle(message, CancellationToken.None);
     }
 
     private static async Task<OutboxMessage?> Message(SqliteHarness harness, string type, Guid id)
@@ -174,8 +253,7 @@ public static class OpenGraphCardTests
                 m.Payload.Contains(text, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static async Task Deliver(
-        SqliteHarness harness, LocalMediaStorage storage, OutboxMessage message, FixedClock clock)
+    private static async Task Deliver(SqliteHarness harness, LocalMediaStorage storage, OutboxMessage message)
     {
         await using var db = harness.NewContext();
         var handler = new WorkItemOpenGraphCard(db, storage, NullLogger<WorkItemOpenGraphCard>.Instance);

@@ -335,7 +335,8 @@ type Note = { text: string; bad: boolean };
     .rail__hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--folio-text-faint); }
     .rail__addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--folio-ground); }
     .rail__addr code { font-family: var(--folio-font-mono); font-size: 13px; color: var(--folio-text-title); overflow-wrap: anywhere; }
-    .link { justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--folio-accent); cursor: pointer; }
+    .link { position: relative; justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--folio-accent); cursor: pointer; }
+    .link::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .link:hover { color: var(--folio-text-title); }
     .link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
 

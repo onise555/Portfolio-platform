@@ -23,6 +23,10 @@ services:
     volumes:
       - folio-data:/data
       - folio-media:/media
+      # The last green run's counts, for the architecture report (RepositoryPaths walks up from /app
+      # to docs/VERIFICATION.md). The image's build context is folio/ and cannot reach docs/, so the
+      # file is lent read-only; without it the report has layers and rules but no totals.
+      - ../../docs/VERIFICATION.md:/app/docs/VERIFICATION.md:ro
     # Telegram and email, once folio/scripts/test-integrations.ps1 has written them; without the
     # file each channel is off, which the API reports at start and otherwise tolerates.
     env_file:

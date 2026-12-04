@@ -406,7 +406,7 @@ export class UsersScreen {
     } catch (e) {
       const p = e as ApiProblem;
       this.note(u.id, p.code === 'user.owns_portfolio'
-        ? 'This account still owns a portfolio. Delete or hand over the portfolio first.'
+        ? 'This account still owns a portfolio, and only its owner can delete that (Site settings, "Delete the portfolio"). Suspend the account to keep it out meanwhile.'
         : p.code === 'user.self_delete' ? 'You cannot delete your own account; another administrator has to.'
         : p.code === 'user.not_found' ? 'This account is already gone. The list has been read again.'
         : p.status === 405 ? 'This server cannot delete accounts yet; it needs updating first.'

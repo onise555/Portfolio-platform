@@ -85,11 +85,20 @@ def drop_account(admin, user_id):
         raise Flop(f'the flow account was not removed ({r["status"]} {r["body"]})')
 
 
+def fresh(admin, user_id, port):
+    """A browser for a flow's own account. If it cannot start, the account goes with it: left
+    behind, its address made every later flow of the run fail with "already registered"."""
+    try:
+        return UI(port)
+    except Exception:
+        drop_account(admin, user_id)
+        raise
+
 # --- the flows --------------------------------------------------------------------------------------
 
 def flow_sign_in(admin, out):
     uid, addr, password = make_account(admin)
-    ui = UI(PORT + 1)
+    ui = fresh(admin, uid, PORT + 1)
     try:
         ui.go('/admin/work')
         ui.wait('the sign-in page for a protected screen', "location.pathname === '/admin/login'")
@@ -129,10 +138,11 @@ def flow_sign_in(admin, out):
 
 def flow_forgotten_password(admin, out):
     uid, addr, password = make_account(admin)
-    ui = UI(PORT + 1)
+    ui = fresh(admin, uid, PORT + 1)
     try:
         before = set(glob.glob(os.path.join(BOX, '*.eml')))
         ui.go('/admin/login')
+        ui.wait_sign_in_form()
         ui.press('Forgot your password?')
         ui.fill('Email', addr, scope='form:has(#forgot-email)')
         ui.press('Send the link', 'button[type="submit"]')
@@ -164,7 +174,7 @@ def flow_forgotten_password(admin, out):
 
 def flow_two_factor(admin, out):
     uid, addr, password = make_account(admin)
-    ui = UI(PORT + 1)
+    ui = fresh(admin, uid, PORT + 1)
     try:
         ui.sign_in(addr, password)
         ui.go('/admin/account')
@@ -218,7 +228,7 @@ def flow_two_factor(admin, out):
 
 def flow_passkey(admin, out):
     uid, addr, password = make_account(admin)
-    ui = UI(PORT + 1)
+    ui = fresh(admin, uid, PORT + 1)
     try:
         ui.ch.call('WebAuthn.enable')
         auth = ui.ch.call('WebAuthn.addVirtualAuthenticator', options={
@@ -258,8 +268,13 @@ def flow_new_device(admin, out):
     t0 = time.time()
     uid, addr, password = make_account(admin)
     # The account has no portfolio: its new-device notice is mailed to it directly.
-    a = UI(PORT + 1)
-    b = UI(PORT + 2)
+    a = fresh(admin, uid, PORT + 1)
+    try:
+        b = UI(PORT + 2)
+    except Exception:
+        a.close()
+        drop_account(admin, uid)
+        raise
     try:
         before = set(glob.glob(os.path.join(BOX, '*.eml')))
         a.sign_in(addr, password)
@@ -433,6 +448,7 @@ def flow_share_link(admin, out):
     label = f'Flow reader {STAMP}'
     t0 = time.time()
     ui.go('/admin/share-links')
+    ui.wait('the list and its "New link"', "[...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'New link')", 15)
     ui.press('New link', 'button')
     ui.fill('For', label)
     if not ui.js("document.querySelector('input[type=datetime-local]').value"):

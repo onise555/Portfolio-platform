@@ -64,15 +64,20 @@ public sealed class HighIntentVisitorNotificationHandler : NotificationHandler
         return string.Join(", ", parts);
     }
 
+    /// <summary>
+    /// The same in Georgian: "case study" said in Georgian (ქეისი, as the site says it), the unit
+    /// and "CV" in Latin as the site writes them, and the page after a colon so no case ending is
+    /// hung on a path ("/work/lantern-run-ზეა").
+    /// </summary>
     internal static string Georgian(HighIntentVisitor e)
     {
         var parts = new List<string> { $"მაღალი ინტერესი — {e.Country ?? "უცნობი ქვეყანა"}" };
 
         if (e.ReferrerHost is not null) parts.Add($"{e.ReferrerHost}-იდან");
-        parts.Add($"{e.Minutes} წთ");
-        parts.Add($"{e.CaseStudiesRead} case study");
+        parts.Add($"{e.Minutes} min");
+        parts.Add($"{e.CaseStudiesRead} ქეისი");
         if (e.CvDownloaded) parts.Add("CV ჩამოტვირთა");
-        if (e.CurrentPath is not null) parts.Add($"ახლა {e.CurrentPath}-ზეა");
+        if (e.CurrentPath is not null) parts.Add($"ახლა კითხულობს: {e.CurrentPath}");
 
         return string.Join(", ", parts);
     }

@@ -5,10 +5,12 @@ API what is stored - from inside the page, so the session cookie and the XSRF to
 Used by flows.py. Every helper raises Flop with a sentence when the page does not do what a
 person would expect, so a flow reads as the steps it takes.
 """
-import base64, hashlib, hmac, json, struct, time
+import base64, hashlib, hmac, json, os, struct, time
 from cdp import Chrome
 
-APP = 'http://localhost:4200'
+# The site the flows drive: the dev server, or FOLIO_APP - the production rehearsal at
+# https://127.0.0.1:8444 (rehearsal.mjs) is driven by the same flows.
+APP = os.environ.get('FOLIO_APP', 'http://localhost:4200').rstrip('/')
 
 
 class Flop(Exception):
@@ -176,8 +178,14 @@ class UI:
         arg = 'undefined' if body is None else json.dumps(body)
         return self.js(f'window.__api({json.dumps(method)}, {json.dumps(path)}, {arg})')
 
+    def wait_sign_in_form(self, timeout=30):
+        """The sign-in form itself, not a fixed settle: a busy machine or a page compiled for the first
+        time takes longer than one, and a flow that pressed into an empty page failed for no fault of the app."""
+        self.wait('the sign-in form', "!!document.querySelector('input[type=\"email\"]') && !!document.querySelector('input[type=\"password\"]')", timeout)
+
     def sign_in(self, email, password, code=None):
         self.go('/admin/login')
+        self.wait_sign_in_form()
         self.fill('Email', email)
         self.fill('Password', password)
         self.press('Sign in', 'button[type="submit"]')

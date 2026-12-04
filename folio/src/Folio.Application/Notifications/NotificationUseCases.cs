@@ -1,3 +1,4 @@
+using System.Globalization;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
@@ -152,7 +153,8 @@ public sealed class SetNotificationPreferenceHandler
                 return Result.Fail(new Error("notification.quiet_hours",
                     "Quiet hours need both a start and an end."));
 
-            if (!TimeOnly.TryParse(c.QuietFrom, out var from) || !TimeOnly.TryParse(c.QuietTo, out var to))
+            if (!TimeOnly.TryParse(c.QuietFrom, CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+                || !TimeOnly.TryParse(c.QuietTo, CultureInfo.InvariantCulture, DateTimeStyles.None, out var to))
                 return Result.Fail(new Error("notification.quiet_hours",
                     "Quiet hours are times of day, such as 23:00."));
 
@@ -317,7 +319,9 @@ public static class NotificationMapper
                 .ToList());
 }
 
-// The suppression list SPEC 20 asks for: who this system has stopped writing to, and why.
+// The suppression list SPEC 20 asks for: who this system has stopped writing to, and why. One
+// list for the whole instance - a bounce is a fact about the address, whichever portfolio wrote -
+// so it holds every tenant's visitors and is the administrator's (docs/ROLES.md), not an owner's.
 
 public sealed record ListSuppressionsQuery(Guid ActorId) : IQuery<IReadOnlyList<SuppressionDto>>;
 
@@ -344,7 +348,7 @@ public sealed class ListSuppressionsHandler
     public async Task<Result<IReadOnlyList<SuppressionDto>>> Handle(
         ListSuppressionsQuery q, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        var actor = await UserAccess.RequireActiveAdministrator(_users, q.ActorId, ct);
         if (actor.IsFailure) return Result<IReadOnlyList<SuppressionDto>>.Fail(actor.Error);
 
         var all = await _suppressions.List(ct);
@@ -379,7 +383,7 @@ public sealed class SuppressAddressHandler : ICommandHandler<SuppressAddressComm
 
     public async Task<Result<bool>> Handle(SuppressAddressCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var reason = Mapping.ToEnum<SuppressionReason>(c.Reason, "suppression.reason");
@@ -424,7 +428,7 @@ public sealed class LiftSuppressionHandler : ICommandHandler<LiftSuppressionComm
 
     public async Task<Result<bool>> Handle(LiftSuppressionCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var existing = await _suppressions.ByAddress(c.Address.Trim().ToLowerInvariant(), ct);

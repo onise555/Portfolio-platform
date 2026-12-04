@@ -98,7 +98,13 @@ export class App {
       if (this.admin()) return;
       const page = site.pageLanguages();
       const served = page?.served ?? site.served();
-      seo.language(served);
+      // The page is in the language the visitor asked for when the interface speaks it - its
+      // navigation, labels and dates are - and a piece or a profile not translated yet marks its
+      // own text with the language it is in. Writing the content's language here instead turned a
+      // Georgian page into lang="en" whenever one piece was untranslated: a screen reader read the
+      // Georgian in an English voice, and none of Georgian's typography applied.
+      const asked = site.language();
+      seo.language(asked === 'ka' || asked === 'en' ? asked : served);
       seo.addresses(this.path(), page?.languages ?? site.languages(), served);
     });
     const beacon = inject(VisitBeacon);

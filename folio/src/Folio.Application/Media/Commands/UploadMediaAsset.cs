@@ -3,6 +3,8 @@ using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Media;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Folio.Application.Media;
 
@@ -117,14 +119,16 @@ public sealed class ReplaceMediaFileHandler
     private readonly IMediaAssetRepository _media;
     private readonly IUnitOfWork _uow;
     private readonly MediaLibraryLimit? _limit;
+    private readonly ILogger<ReplaceMediaFileHandler> _logger;
 
     public ReplaceMediaFileHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow,
-        MediaLibraryLimit? limit = null)
+        MediaLibraryLimit? limit = null, ILogger<ReplaceMediaFileHandler>? logger = null)
     {
         _storage = storage;
         _media = media;
         _uow = uow;
         _limit = limit;
+        _logger = logger ?? NullLogger<ReplaceMediaFileHandler>.Instance;
     }
 
     public async Task<Result<MediaAssetDto>> Handle(ReplaceMediaFileCommand c, CancellationToken ct)
@@ -165,8 +169,22 @@ public sealed class ReplaceMediaFileHandler
         asset.Value.RecordFileName(c.FileName);
         await _uow.SaveChangesAsync(ct);
 
+        // Per key, and a file the system holds open is left, not thrown: the asset already points at
+        // the new file, so the replace has happened - an old file still being served or resized when
+        // its turn came answered 500 for a change that had been made (found by the API sweep).
+        // What stays behind is a leak to sweep, as DeleteMediaAssetHandler leaves one.
         foreach (var key in previous.Where(k => !string.Equals(k, file.StorageKey, StringComparison.Ordinal)))
-            await _storage.Delete(key, ct);
+        {
+            try
+            {
+                await _storage.Delete(key, ct);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Media asset {MediaId} has its new file; the old file {StorageKey} could not be deleted.",
+                    asset.Value.Id.Value, key);
+            }
+        }
 
         return Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset.Value));
     }

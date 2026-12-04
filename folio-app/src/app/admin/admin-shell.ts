@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -212,7 +212,9 @@ import { ToastHost } from './shared/ui/toasts';
       display: inline-grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: 7px;
       background: var(--folio-text-title); color: var(--folio-bg); font-size: 13px; font-weight: 600; letter-spacing: -0.04em;
     }
-    .nav { display: grid; align-content: start; gap: 12px; min-block-size: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+    /* 3px above and below the list: the first and last row's 44px hit area reaches past their 38px
+       and the scroller would clip it - a press on the top of "Overview" went to nothing. */
+    .nav { display: grid; align-content: start; gap: 12px; min-block-size: 0; padding-block: 3px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
     .nav::-webkit-scrollbar { display: none; }
     /* With the scrollbar hidden, a fade at the edge that has more says so: the two "local" layers
        cover the shadows while the list sits at that end, and slide away as it scrolls. */
@@ -223,16 +225,13 @@ import { ToastHost } from './shared/ui/toasts';
         radial-gradient(farthest-side at 50% 0, rgb(11 12 15 / 0.12), transparent) center top / 100% 10px no-repeat scroll,
         radial-gradient(farthest-side at 50% 100%, rgb(11 12 15 / 0.12), transparent) center bottom / 100% 10px no-repeat scroll;
     }
-    /* The sheet's rail is measured for a tall window; on a laptop's 900 the last group fell below
-       the fold. Under 960 it tightens - 34 a row, 8 between groups - so the whole list fits. */
-    @media (max-height: 960px) {
-      .rail .nav { gap: 8px; }
-      .rail .nav__a { block-size: 32px; }
-      .rail .nav__h { padding-block: 4px 2px; }
-      .rail { gap: 6px; padding-block: 10px; }
-      .rail .foot { padding-block-start: 6px; gap: 0; }
-      .rail .foot__site { block-size: 32px; }
-      .rail .who { padding-block-start: 2px; }
+    /* The sheet's rail at every window height: 38 a row, 36 the site's link. A laptop's 900 does
+       not fit the whole list, and the list scrolls with its edges faded, as it does on touch - the
+       rows were once squeezed to 32 to fit, smaller than the sheet and than a press wants. */
+    /* A finger needs 44 a row, and rows 36 apart cannot each give it 44 without taking the next
+       one's: on a touch screen the rail's rows are 44 high, and the rail scrolls if it must. */
+    @media (pointer: coarse) {
+      .rail .nav__a, .rail .foot__site { block-size: 44px; }
     }
     .nav__g { display: grid; gap: 2px; }
     .nav__h {
@@ -274,7 +273,7 @@ import { ToastHost } from './shared/ui/toasts';
       font-size: 18px; cursor: pointer; text-decoration: none;
       transition: background var(--folio-duration-small) var(--folio-ease), transform 120ms var(--folio-ease);
     }
-    .ibtn::after { content: ""; position: absolute; inset: -4px; }
+    .ibtn::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .ibtn:hover { background: var(--folio-raised); }
     .ibtn:active { transform: scale(0.94); }
     :is(.ibtn, .brand, .nav__a, .foot__site, .search, .crumb a):focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
@@ -445,7 +444,7 @@ export class AdminShell {
     });
     effect(() => {
       if (!this.confirm.question() && !this.prompt.question()) return;
-      setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.dlg__safe')?.focus());
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.dlg__safe')?.focus(), { injector: this.injector });
     });
     const destroyed = inject(DestroyRef);
     // A name belongs to the screen that set it; the phone's menu closes after its choice.
@@ -527,8 +526,12 @@ export class AdminShell {
     this.cursor.set(0);
     this.open.set(false);
     this.jumping.set(true);
-    setTimeout(() => this.jumpInput()?.nativeElement.focus());
+    // After the box is drawn, not after a timer: without zones the redraw is scheduled on its own,
+    // and on a busy machine a zero timeout ran first - the box opened with the cursor nowhere.
+    afterNextRender(() => this.jumpInput()?.nativeElement.focus(), { injector: this.injector });
   }
+
+  private readonly injector = inject(Injector);
 
   shortcut(e: KeyboardEvent): void {
     const asked = this.confirm.question() ?? this.prompt.question();
@@ -591,6 +594,6 @@ export class AdminShell {
   /** The phone's menu, with the focus on its close button so Escape and Tab start there. */
   openMenu(): void {
     this.open.set(true);
-    setTimeout(() => this.menuClose()?.nativeElement.focus());
+    afterNextRender(() => this.menuClose()?.nativeElement.focus(), { injector: this.injector });
   }
 }

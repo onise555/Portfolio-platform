@@ -1,4 +1,6 @@
+using Folio.Api.Common;
 using Folio.Application.Abstractions;
+using Folio.Application.Common;
 
 namespace Folio.Api.Infrastructure;
 
@@ -46,9 +48,7 @@ public sealed class IfMatchFilter : IEndpointFilter
         var provided = http.Request.Headers.IfMatch.ToString();
 
         if (string.IsNullOrWhiteSpace(provided))
-            return Problem(http, StatusCodes.Status428PreconditionRequired, "concurrency.if_match_required",
-                "This request must carry an If-Match header naming the version it was written "
-                + "against. Read the resource first and echo its ETag.");
+            return ApiResults.Problem(HttpErrors.IfMatchRequired);
 
         // A list is legal, and so is the wildcard, which means "any version" - a deliberate
         // opt-out for a caller that genuinely means to overwrite whatever is there.
@@ -57,20 +57,12 @@ public sealed class IfMatchFilter : IEndpointFilter
             .Any(tag => tag == "*" || string.Equals(tag, current, StringComparison.Ordinal));
 
         if (!matches)
-            return Problem(http, StatusCodes.Status412PreconditionFailed, "concurrency.version_mismatch",
-                "This resource has changed since it was read. Read it again and re-apply the edit.");
+            return ApiResults.Problem(ConditionalWrite.VersionMismatch);
 
         // Echoed back so a client that chains writes does not have to re-read between them.
         http.Response.Headers.ETag = current;
         return await next(context);
     }
-
-    private static IResult Problem(HttpContext http, int status, string code, string detail) =>
-        Results.Problem(
-            detail: detail,
-            statusCode: status,
-            title: code,
-            extensions: new Dictionary<string, object?> { ["code"] = code });
 }
 
 public static class IfMatchExtensions

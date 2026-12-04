@@ -297,7 +297,10 @@ public sealed class TelegramClient : ITelegramClient
                 return Result<JsonElement>.Ok(default);
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        // Polly's own refusals too (ExecutionRejectedException: the circuit open after repeated
+        // failures, the timeout): the request never went, which is "unreachable" all the same.
+        // Missed here, an open circuit made the admin's webhook status answer 500 (API sweep).
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             // Returned rather than thrown, so the outbox decides whether to retry - which is
             // the component that knows how many times it has already tried.

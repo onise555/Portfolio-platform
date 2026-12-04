@@ -165,15 +165,12 @@ public sealed record GameFacet : WorkFacet
 
         return Result<GameFacet>.Ok(new GameFacet(
             engine.Trim(),
-            Clean(engineVersion), Clean(renderPipeline),
-            platforms.ToList(), inputMethods.ToList(), Clean(genre),
+            OptionalText.Clean(engineVersion), OptionalText.Clean(renderPipeline),
+            platforms.ToList(), inputMethods.ToList(), OptionalText.Clean(genre),
             status, playableUrl, storePages.ToList(),
-            teamSize, Clean(myRole), Clean(jamName), Clean(jamPlacement),
-            buildSizeMb, Clean(playtime), notes, trailer));
+            teamSize, OptionalText.Clean(myRole), OptionalText.Clean(jamName), OptionalText.Clean(jamPlacement),
+            buildSizeMb, OptionalText.Clean(playtime), notes, trailer));
     }
 
     private static Result<GameFacet> Fail(Error error) => Result<GameFacet>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

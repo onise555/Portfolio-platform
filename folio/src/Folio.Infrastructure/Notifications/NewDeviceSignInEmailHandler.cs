@@ -73,7 +73,7 @@ public sealed class NewDeviceSignInEmailHandler : IOutboxMessageHandler
             + "თუ ეს თქვენ იყავით, არაფერია გასაკეთებელი. თუ არა, გამოიყვანეთ ეს სესია და შეცვალეთ პაროლი.\n\n"
             + $"ნახეთ, სად ხართ შესული: {account}";
 
-        var sent = await email.Send(user.Email, "New sign-in to your Folio account", body, ct);
+        var sent = await email.Send(user.Email, NewDeviceWords.Subject.En, body, ct);
 
         // Thrown so the outbox retries: nothing secret rides in it, and a security notice that a
         // restarting mail server swallowed is the one kind that must not be lost.

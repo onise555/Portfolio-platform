@@ -44,8 +44,7 @@ public static class ConditionalWrite
         // write that is not conditional. The middle answer is the honest one: the caller asked
         // for a guarantee this cannot give, so it is refused rather than pretended.
         if (current is null)
-            return Result.Fail(new Error("concurrency.version_unavailable",
-                "This resource cannot report a version, so a conditional write cannot be checked."));
+            return Result.Fail(VersionUnavailable);
 
         var matches = expected
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -53,7 +52,13 @@ public static class ConditionalWrite
 
         return matches
             ? Result.Ok()
-            : Result.Fail(new Error("concurrency.version_mismatch",
-                "This resource has changed since it was read. Read it again and re-apply the edit."));
+            : Result.Fail(VersionMismatch);
     }
+
+    /// <summary>Also what the If-Match filter answers at the edge: two paths, one refusal.</summary>
+    public static readonly Error VersionMismatch = new("concurrency.version_mismatch",
+        "This changed since it was read; read it again and make the edit once more.");
+
+    public static readonly Error VersionUnavailable = new("concurrency.version_unavailable",
+        "This cannot report a version, so a conditional write cannot be checked; send it without If-Match.");
 }

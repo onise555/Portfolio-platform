@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { WorkCard, Icon } from 'design';
+import { Icon, Ring, RingItem, WorkCard } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { PortfolioSection, WorkItemSummary } from '../../core/api/models';
@@ -10,7 +10,7 @@ import { leadFirst } from '../../core/site/lens';
 import { ALL_FACES, LoadState, SiteStore } from '../../core/site/site';
 import { FolioMotion } from '../composition/motion';
 import { cardCover } from '../media/cover';
-import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
+import { FACET, WORK_HEADINGS, facetKinds, label, workMeta } from './labels';
 import { HERO_SHOWS_LEAD } from './hero';
 import { WorkRows } from './work-rows';
 import { TPipe } from '../copy-pipe';
@@ -31,8 +31,9 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
  * No ring and no carousel unless the owner composed one: a section the owner laid out in the admin
  * (a grid with span rules, a carousel, a masonry, a scene) gets exactly that, with every piece the
  * section fetched, as the card the section's card spec describes, played with its enter, hover and
- * press motions. The Orbit primitive is no longer drawn on Home (the owner's call, 2026-10-08): a
- * section set to it reads as the index. The section's `filter` is the query it runs - an owner can
+ * press motions; a card spec with no layout of its own draws its cards in a grid that fits the
+ * width. The Orbit primitive is the ring Home opens its work with (the v13 sheet): the section's
+ * pieces on the wheel, nine at most. The section's `filter` is the query it runs - an owner can
  * make this section "Game work only" from the admin and nothing here changes.
  *
  * Three states, never a fourth: the rows' outline while the read is on its way, the rows, or a
@@ -41,7 +42,7 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, WorkRows, RouterLink, Icon, FolioMotion, TPipe],
+  imports: [WorkCard, WorkRows, Ring, RouterLink, Icon, FolioMotion, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", class: 'section--teaser', '[class.section--wide]': '!composed()' },
   styleUrl: './section.css',
@@ -62,7 +63,9 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
         }
         @default {
           @if (ordered().length) {
-            @if (composed()) {
+            @if (ring()) {
+              <folio-ring [items]="ringItems()" [label]="heading()" [open]="'Read the case study' | t" [previous]="'Previous piece' | t" [next]="'Next piece' | t" />
+            } @else if (composed()) {
               <div class="work__grid spec-items">
                 @for (item of ordered(); track item.id; let first = $first) {
                   @let c = cover(item);
@@ -132,7 +135,8 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
     :host(.section--wide.section--teaser) { gap: 24px; }
     @media (min-width: 960px) { :host(.section--wide.section--teaser) { gap: 32px; } }
 
-    .work__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px 24px; }
+    /* The cards without a layout of their own: as many to a row as fit, never narrower than the card's minimum. */
+    .work__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min, 18rem), 100%), 1fr)); gap: 40px 24px; }
     .work__problem { display: grid; gap: 16px; justify-items: start; }
     .section__more { margin-block-start: 24px; }
 
@@ -194,13 +198,16 @@ export class WorkSection {
 
   readonly heading = computed(() => this.section().title ?? WORK_HEADINGS[this.site.lens()]);
 
+  /** The owner set the section to Orbit: its pieces on the ring, as Home opens its work. */
+  readonly ring = computed(() => this.section().layout?.primitive === 'Orbit');
+
   /**
-   * The owner laid the section out with a primitive of their own. The ring (Orbit) is not one
-   * of them any more: on Home it read as something dropped in the middle, so it draws the index.
+   * The owner laid the section out with a primitive of their own (the ring apart), or drew its
+   * pieces on a card of their own: the cards, in that layout or in a grid that fits the width.
    */
   readonly composed = computed(() => {
-    const p = this.section().layout?.primitive;
-    return !!p && p !== 'Orbit';
+    const s = this.section();
+    return s.layout ? s.layout.primitive !== 'Orbit' : !!s.card;
   });
 
   /** The card spec's own motions, each with its trigger: the entrance, the hover, the press. */
@@ -266,7 +273,7 @@ export class WorkSection {
 
   readonly ordered = computed(() => {
     const all = this.available();
-    const cap = this.limit() ?? (this.composed() ? all.length : 6);
+    const cap = this.limit() ?? (this.ring() ? 9 : this.composed() ? all.length : 6);
     return all.slice(0, cap);
   });
 
@@ -279,7 +286,7 @@ export class WorkSection {
 
   /** The second piece, full-bleed, when it has a picture and the section is the index. */
   readonly still = computed(() => {
-    if (this.composed() || this.state() !== 'ready') return null;
+    if (this.composed() || this.ring() || this.state() !== 'ready') return null;
     const item = this.ordered()[1];
     const cover = item ? cardCover(item.coverImage, this.inBrowser) : null;
     if (!item || !cover) return null;
@@ -293,6 +300,26 @@ export class WorkSection {
   cover(item: WorkItemSummary) {
     return cardCover(item.coverImage, this.inBrowser);
   }
+
+  /** The pieces on the ring, each with its cover and its mono line - as Home draws them. */
+  readonly ringItems = computed<RingItem[]>(() =>
+    this.ordered().map(item => {
+      const c = cardCover(item.coverImage, this.inBrowser);
+      const q = Object.entries(this.site.carried()).filter((e): e is [string, string] => !!e[1]);
+      return {
+        id: item.id,
+        title: item.title,
+        summary: item.summary,
+        href: `/work/${item.slug}` + (q.length ? '?' + new URLSearchParams(q).toString() : ''),
+        meta: workMeta(item, this.site.disciplineNames(item.disciplineIds)[0]),
+        coverUrl: c?.url ?? null,
+        coverAlt: c?.alt ?? '',
+        coverWidth: c?.width ?? null,
+        coverHeight: c?.height ?? null,
+        coverSources: c?.sources ?? [],
+        color: c?.color ?? null
+      };
+    }));
 
   kinds(item: WorkItemSummary): string {
     return item.facets.map(f => label(FACET, f)).join(', ');

@@ -152,7 +152,7 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
 
         return Result<ContentSnapshot>.Ok(new ContentSnapshot(
             SnapshotId.New(), workItem, portfolio, profile, revision, body, HashOf(body),
-            author, Clean(label), clock.UtcNow));
+            author, OptionalText.Clean(label), clock.UtcNow));
     }
 
     /// <summary>
@@ -172,7 +172,7 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
         var check = ValidateLabel(label);
         if (check.IsFailure) return check;
 
-        Label = Clean(label);
+        Label = OptionalText.Clean(label);
         return Result.Ok();
     }
 
@@ -189,7 +189,4 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
 
     private static Result<ContentSnapshot> Fail(Error error) => Result<ContentSnapshot>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

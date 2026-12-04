@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, signal, viewChild
+  ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
@@ -291,7 +291,7 @@ const MAX_TEXT = 2000;
     .ask .folio-button--icon { inline-size: 42px; min-block-size: 42px; block-size: 42px; }
     .foot { display: grid; gap: 0; justify-items: start; padding: 4px 12px 12px; }
     .foot__handoff { margin-inline-start: -10px; }
-    .foot__note { margin: 0; font-family: var(--folio-font-mono); font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .foot__note { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .panel > .note { margin: 0 16px; }
     .handoff, .done { padding: 12px 16px 16px; border-block-start: 1px solid var(--folio-border); }
 
@@ -305,6 +305,8 @@ const MAX_TEXT = 2000;
   `
 })
 export class AssistantLauncher {
+  /** For afterNextRender outside the constructor: a focus moved once the view is drawn. */
+  private readonly injector = inject(Injector);
   private readonly site = inject(SiteStore);
   private readonly client = inject(AssistantClient);
   private readonly beacon = inject(VisitBeacon);
@@ -376,7 +378,7 @@ export class AssistantLauncher {
         s => this.openers.set((s.questions ?? []).filter(q => q.trim()).slice(0, 4)),
         () => { /* the hint stands alone */ });
     }
-    setTimeout(() => this.question()?.nativeElement.focus());
+    afterNextRender(() => this.question()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** A chip asks its question as if it were typed. */
@@ -387,7 +389,7 @@ export class AssistantLauncher {
 
   close(): void {
     this.open.set(false);
-    setTimeout(() => this.launcher()?.nativeElement.focus());
+    afterNextRender(() => this.launcher()?.nativeElement.focus(), { injector: this.injector });
   }
 
   escape(): void {
@@ -435,7 +437,7 @@ export class AssistantLauncher {
     } finally {
       this.busy.set(false);
       this.scroll();
-      setTimeout(() => this.question()?.nativeElement.focus());
+      afterNextRender(() => this.question()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 

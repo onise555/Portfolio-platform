@@ -30,15 +30,22 @@ export const appConfig: ApplicationConfig = {
     // on the page - a face, the language, a filter - is marked `vt-in-place` for its length: the
     // words cross-fade where they stand, nothing rises. Where the page stands afterwards is
     // provideScrollPlacement's; the router still goes to a fragment when a link names one.
+    // The admin is a tool, not a reading: a screen there is a cut, `vt-cut`, no motion. While a
+    // transition runs the browser sends every press to the document itself, so a press the moment
+    // an admin screen appeared was lost - the first-run flow found it on "Create your portfolio".
+    // (Not skipTransition(): the router logs the skip as an error in development.)
     provideRouter(
       routes,
       withViewTransitions({
         skipInitialTransition: true,
         onViewTransitionCreated: ({ transition, from, to }) => {
-          if (placeOfTree(from) !== placeOfTree(to)) return;
           const root = inject(DOCUMENT).documentElement;
-          root.classList.add('vt-in-place');
-          transition.finished.finally(() => root.classList.remove('vt-in-place'));
+          const there = placeOfTree(to);
+          const admin = there === '/admin' || there.startsWith('/admin/');
+          if (!admin && placeOfTree(from) !== there) return;
+          const mark = admin ? 'vt-cut' : 'vt-in-place';
+          root.classList.add(mark);
+          transition.finished.finally(() => root.classList.remove(mark));
         }
       }),
       withInMemoryScrolling({ scrollPositionRestoration: 'disabled', anchorScrolling: 'enabled' })

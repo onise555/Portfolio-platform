@@ -20,7 +20,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 - **Domain**: 216 types, 72 enums. Twenty-four aggregates, strongly typed ids, invariants in constructors.
 - **Application**: 297 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 318 Minimal API endpoints, 622 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 318 Minimal API endpoints, 711 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -150,7 +150,137 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
-## Current state (2026-10-10) - read this first
+## Current state (2026-12-04) - read this first
+
+**The full audit, the dependencies, and Home on a phone (2026-12-04, later).**
+- Dependencies: Angular 20.3.35 / CLI and SSR 20.3.43, proxy-addr 2.0.8, body-parser 2.4.0, qs 6.16
+  (`npm audit --omit=dev`: 0, was 1 critical + 6 high), System.Formats.Cbor pinned 9.0.24 (.NET: 0
+  vulnerable). Left: 11 advisories in dev tooling only, all inside `@angular/cli`'s package fetcher
+  (`ng add`/`ng update`); npm's one fix is the CLI two majors down. CI now fails on a vulnerable site
+  package (`npm audit --omit=dev`) and runs the unit specs headless.
+- The transfer cache had never worked: the render asked `http://127.0.0.1:5133/api/...`, the browser
+  `/api/...`, so no key ever met, the browser read every public route a second time, and Home's
+  sections stood empty meanwhile - on a phone the footer rose into view and dropped (CLS 0.66; the
+  Georgian Home flashed English). Angular 20.3.35 also refuses `no-cache` responses, which public
+  reads are. Now requests are relative on both sides and the render's own `HttpBackend`
+  (`core/api/server-backend.ts`, `SERVER_API_ORIGIN`) sends them to the internal address and takes
+  `no-cache` off public reads only. On the live build, phone (perf.py): Home CLS 0.664 -> 0.001 and
+  LCP 3.47 -> 0.78 s, Work CLS 0.44 -> 0, Georgian Home 0.675 -> 0.012 (the late Google font),
+  Contact LCP 3.05 -> 0.64 s. Still open: CV CLS 0.27 on the live data, and phone TBT 250-380 ms.
+  `tools/verify/shifts.py` names the element behind every shift and the LCP element.
+- Audit on this stack: `api-sweep.py` 2281 calls over 316 operations, 0 findings; `contract.py`
+  294/294; `func.py` 86 routes + 201 links clean; `flows.py` 15/15; unit specs 7/7.
+
+**The model, the share card, the site in the open (2026-12-04).**
+- Every model feature (assistant, CV reader, alt text, feedback screen, reply drafts) calls the
+  Messages API through one builder, `Folio.Infrastructure/Assistant/ModelCall.cs`: `claude-opus-5-5`,
+  `output_config.effort` low (`Model:Effort`), the server-side fallback on a refusal (`Model:Fallback`,
+  beta `server-side-fallback-2026-07-01`), and an answer read only when `stop_reason` is `end_turn`.
+  Found: the current models always think and the thinking counts in `max_tokens`; caps of 200-800
+  left nothing for the answer, and each feature fell back silently. Caps now leave room (1024-16000).
+- The head carries og:type (a piece is an article), og:url, og:locale and twitter:card.
+- `tools/verify/live.mjs` + `tunnel.mjs`: the production build on a cleaned copy of the data
+  (`tools/verify/data/live`: invented pieces unpublished, test accounts and references gone, only what
+  is true left public), reachable through a Cloudflare quick tunnel; it reads `folio/secrets.local.env`.
+  `perf.py` (Core Web Vitals) and `load.mjs` (load) measure it: the API 550-3,200 req/s, p95 11-79 ms;
+  on a phone, layout shifts on Home, Work, CV and the Georgian Home are the next fix.
+- Suites Domain 1631 / Application 1190 / Infrastructure 989 / Guardrails 1295.
+
+**Fonts, the case studies and the production rehearsal (2026-10-26, later).**
+- Geist and Geist Mono are served from `/fonts` (the `geist` package 1.7.2, SIL OFL, licence beside
+  them; the version is in the file name because static files are cached a year). Only Noto Sans
+  Georgian still comes from Google. Found on the way: the Georgian face of "Folio Sans" declared
+  `font-weight: 400 700` against Geist's `100 900`, and faces join by unicode-range only when their
+  descriptors match, so a 600 heading chose the Georgian face and every Latin letter fell to the next
+  family - it had been Google's "Geist" all along. Both faces now say `100 900`.
+- Case studies: a Split block shares its row with the prose beside it (three fifths to two, dense
+  flow) and takes the row when there is none - Signal Loss's shot stood at 60% with nothing to its
+  left; a game's buttons are one per address ("Play in the browser" when it runs on the Web, its
+  stores by name - Lantern Run offered Play and Live to one itch.io page); a phone's facts box
+  leaves no cell empty (dense, and an odd last fact takes its row); ranges read with the sheet's
+  " — ", "now" translated.
+- Home's Orbit had gone: a composition run that stopped inside a case left Grid + Outlined on the
+  Work band, and the next run took that as the owner's. Taken off through the owner API;
+  `composition.py` now puts the sections back after any case, and restores an unfinished run's
+  backup before it reads "before".
+- Production rehearsal without Docker (DEPLOYMENT.md 7a; Docker Desktop on this machine fails on
+  stale sockets, and its engine hangs under a two-image build): `dotnet ef` builds the schema on an
+  empty database, the API's preflight passes in Production, `first-run.py` sets the site up over
+  TLS through `tools/verify/rehearsal.mjs`, every response carries HSTS and the nonce CSP, the page
+  is server-rendered.
+- Hosting waits on the owner: a server (a VPS for the compose shape), a domain (Cloudflare,
+  passkeys and a trusted certificate all need one), then section 7 of DEPLOYMENT.md.
+
+**The sheet's geometry, measured (2026-10-26).** The admin, sign-in and the controls against the v13
+sheet, value by value:
+- Palette: every colour the sheet names, 16 in each theme, equals its token (32 of 32). The two
+  deliberate departures stay: a field's edge is `--folio-control` (3:1 against the page, WCAG
+  1.4.11) where the sheet draws `--edge`, and a textarea reads at 1.5.
+- The rail keeps the sheet's 38px rows at every window height and scrolls under 960 (it was squeezed
+  to 32); its edge rows keep their hit areas inside the scroller.
+- Every admin button is drawn at the sheet's 36 or 44 and pressed at 44 (`.button::after` on the
+  hit tokens; a fixed -4px gave 42). Chips, tabs, summaries, the reveal eye, quiet links and a
+  colour well likewise. Fields cannot carry a hit area: the toolbar's 38 and the Layout list's 36
+  are 44 under `(pointer: coarse)`.
+- Fields side by side share their rows (subgrid in `.row--2`/`.row--3`): a label of two lines no
+  longer pushes its control below its neighbour's.
+- The Work list's five filters are a grid with no hole in any row at 1280 and 820; a figures
+  column's head stands at the end, over its figures (`thead th.num` - scoped styles had let
+  `thead th` win).
+- Tools: `deep-audit.js` reads a scroller's edge and an inline link through `<b>`, and no longer
+  takes a smaller count beside a heading for a second line; `live-audit.js` measures what a clipping
+  box leaves visible; `composition.py` reports a section with nothing drawn yet instead of stopping.
+- Measured after: the deep sweep (107 routes, both themes, 375/820/1280) went from 24/155/101
+  findings to the admin's fields at the sheet's 38/36 under a mouse and two rows of content-sized
+  buttons; `flows.py` 15/15, `composition.py` ok, `csp.py` 70 pages 0 findings, `elements.py`,
+  `cards.py` and `materials.py` differ only where named above, the production build is clean apart
+  from the `admin.css` budget, unit tests 2/2.
+- Found on the production check: Angular SSR renders only for the hosts in `NG_ALLOWED_HOSTS`; any
+  other `Host` silently falls back to the browser (no inlined theme, no JSON-LD). DEPLOYMENT.md §2
+  now says so; the local compose file already sets it.
+
+**The composition engine, end to end (2026-10-20).** What the Layout screen saves is now what the
+site shows; `tools/verify/composition.py` (31 cases at 375/820/1280, light and dark, reduced motion,
+and the Layout form itself) holds it there:
+- Home and About drew every section the v13 sheet's way and ignored the section's layout, motion,
+  style, card and a Work band's filter. A composed section is now drawn by the section host
+  (`composedSection`); one without a design is the sheet's. Orbit is Home's ring; the About
+  section's style and motion are the bio's.
+- Public reads told the browser `max-age=60, stale-while-revalidate=300`: an owner who saved and
+  reloaded saw the old page for minutes (the server's new page, then the browser's stale copy over
+  it on hydration). Now `no-cache` + ETag for the browser, `CDN-Cache-Control` for the edge, and the
+  `Cache-Tag` the purge-by-tag was always sent for (SPEC 6).
+- The engine: "Fewer columns on narrow screens" did nothing (the formula gave the full count at
+  every width) and is now the default; Masonry, Split and Orbit-as-grid fit a phone; a span rule no
+  longer adds a column past the edge; a carousel built on the loading outline is rebuilt on the
+  real list (it had no controls); the owner's style wins over a section's own frame; framed card
+  shells hold their words off the frame; Actions and Meta slots are honoured on work cards; items
+  stretched to a row keep their lines together.
+- The outbox drains a burst instead of one batch a poll (seven hundred cache evictions had held a
+  password reset for over ten minutes).
+- Case studies: "1 iteration", C# for a system's snippet, a system without code reads full width,
+  the game panel labels its playtime and download, durations read the same everywhere (1:32), a
+  board's pictures line up, a decision's cost no longer repeats "Cost:".
+- The verify site had seven duplicate Work bands (left by testing on 2026-10-09/10); removed.
+
+**Review and verification pass (2026-10-19, branch `review/area-agents`).** What three area agents
+left half-done is finished, and every tool in `tools/verify/` ran against the result:
+- Suites Domain 1631 / Application 1190 / Infrastructure 972 / Guardrails 1292
+  (`docs/VERIFICATION.md`); frontend unit tests 2/2; the production build is clean apart from the
+  `admin.css` budget warning.
+- `flows.py` 15/15; `first-run.py` (new: the very first visit, on the empty instance
+  `folio-api-empty`) ok; `api-sweep.py` 2281 calls over 316 operations, 0 findings; `contract.py`
+  294 typed calls, all match; `csp.py` 70 pages of the production build, 0 findings;
+  `leftovers.py` 0.
+- Fixed on the way: a session whose account was erased after sign-in answers 401
+  `auth.account_gone`; a PUT with no form answers 415, not 500; replacing a media file whose old
+  copy is locked no longer fails; Telegram, SMS and web push survive an open circuit; a deleted
+  piece takes its drawn Open Graph card with it; an admin screen is a cut, not a view transition
+  (a press during one goes to the document - "Create your portfolio", pressed as the admin
+  opened, was lost); `user.owns_portfolio` says what an administrator can actually do (only the
+  owner deletes a portfolio; there is no transfer); a SQLite database's folder is made at start.
+- Left as it is, deliberately: admin rows are 36px under a mouse (WCAG AA asks 24px; 44px under a
+  coarse pointer).
 
 The front is being brought to the **v13 design sheet** (`docs/design/template.html`, 94 frames;
 served by the `folio-mock` launch config on :8768) value by value, measured, not eyeballed. The
@@ -221,7 +351,7 @@ lens and language switches):
 4. Remaining frame checks: assistant on a phone, Home tablet + dark, About dark phone, the
    elements frames, sign-up (first run) and setup dark, messages (email/Telegram/SMS/push).
 5. `tools/verify/sweep.py 375 820 1280` - symmetry/overflow on every route, fix what it finds.
-6. Waiting on the owner: Geist self-hosting (needs permission to download), hosting and real
+6. Waiting on the owner: hosting (a server and a domain), Noto Sans Georgian self-hosted too, and real
    integration keys (`folio/scripts/test-integrations.ps1`, run by the owner), CI (Known gaps 1).
 
 ## Next work on the frontend

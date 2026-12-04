@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Domain.Feedbacks;
@@ -41,28 +40,12 @@ public sealed class ModelReplyDrafter : IReplyDrafter
                    + $"\n\n```\n{feedback.Body.Value}\n```";
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint)
-            {
-                Content = JsonContent.Create(new
-                {
-                    model = options.Model,
-                    max_tokens = 400,
-                    system = Instruction,
-                    messages = new[] { new { role = "user", content = text } },
-                }),
-            };
-            request.Headers.TryAddWithoutValidation("x-api-key", options.ApiKey);
-            request.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
-
+            using var request = ModelCall.Request(options, 2048, Instruction, new[] { new { role = "user", content = text } });
             using var response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode) return null;
 
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var answer = body.RootElement.GetProperty("content").EnumerateArray()
-                .Where(part => part.GetProperty("type").GetString() == "text")
-                .Select(part => part.GetProperty("text").GetString())
-                .FirstOrDefault();
-            var draft = answer?.Trim();
+            var answer = await ModelCall.Read(response, ct);
+            var draft = answer.Finished ? answer.Text?.Trim() : null;
             return draft is { Length: > 0 and <= 2000 } ? draft : null;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)

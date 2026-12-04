@@ -58,6 +58,20 @@ public static class TelegramButtonsTests
         Check.True(replyOnly.Actions?.Select(a => a.Label).SequenceEqual(new[] { "Reply" }) == true,
             "feedback that was published on arrival offers only a reply");
 
+        // Reply is offered where the words can land: on the page, or in the author's inbox.
+        var nowhere = new ActionRecorder();
+        await Deliver(harness, await Submit(harness, clock, portfolioId, requiresApproval: true, email: null), nowhere);
+        Check.True(nowhere.Actions?.Select(a => a.Label).SequenceEqual(new[] { "Approve", "Reject" }) == true,
+            $"a pending question with no address to answer offers no reply ({string.Join(", ", nowhere.Actions?.Select(a => a.Label) ?? Array.Empty<string>())})");
+
+        var testimonial = new ActionRecorder();
+        await Deliver(harness, await Submit(harness, clock, portfolioId, requiresApproval: true, kind: FeedbackKind.Testimonial), testimonial);
+        Check.True(testimonial.Actions?.Select(a => a.Label).SequenceEqual(new[] { "Approve", "Reject" }) == true,
+            "and a testimonial waiting for approval is approved first: a reply under it is refused until then");
+
+        Check.True(TelegramWebhookProcessor.Redrawn("New feedback\n\nDato <wrote> & left.") == "<b>New feedback</b>\n\nDato &lt;wrote&gt; &amp; left.",
+            "a decided notice is redrawn with its subject still in bold, from the plain text Telegram hands back");
+
         Check.Section("Telegram / the sender draws the keyboard and escapes the text");
 
         var wire = new FakeClient();
@@ -120,16 +134,20 @@ public static class TelegramButtonsTests
     }
 
     private static async Task<FeedbackId> Submit(
-        SqliteHarness harness, FixedClock clock, PortfolioId portfolioId, bool requiresApproval)
+        SqliteHarness harness, FixedClock clock, PortfolioId portfolioId, bool requiresApproval,
+        FeedbackKind kind = FeedbackKind.Question, string? email = "dato@example.com")
     {
         await using var db = harness.NewContext();
 
         var policy = new FeedbackPolicy(
             AcceptsFeedback: true, RequiresApproval: requiresApproval, AllowsAnonymous: true, RequiresRating: false);
 
+        var author = email is null
+            ? Author.Create("Dato").Value
+            : Author.Create("Dato", EmailAddress.Create(email).Value).Value;
+
         var feedback = Feedback.Submit(
-            portfolioId, policy, FeedbackTarget.ForPortfolio(), FeedbackKind.Question,
-            Author.Create("Dato").Value, null,
+            portfolioId, policy, FeedbackTarget.ForPortfolio(), kind, author, null,
             FeedbackBody.Create("Is the ledger project open source?").Value, clock).Value;
 
         db.Feedbacks.Add(feedback);

@@ -66,7 +66,7 @@ public sealed class StartConversationHandler : ICommandHandler<StartConversation
 
         if (c.ActorId is { } actorId)
         {
-            var actor = await UserAccess.RequireActiveUser(_users, actorId, ct);
+            var actor = await UserAccess.RequireSelf(_users, actorId, ct);
             if (actor.IsFailure) return Result<ConversationDto>.Fail(actor.Error);
 
             if (portfolio.OwnerId == actor.Value.Id)

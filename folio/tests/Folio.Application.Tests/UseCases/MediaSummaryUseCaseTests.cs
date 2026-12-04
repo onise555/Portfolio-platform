@@ -17,7 +17,9 @@ public static class MediaSummaryUseCaseTests
     public static async Task Run()
     {
         var w = new TestWorld();
-        var owner = Some.User().WithEmail("library-owner@example.com").Build();
+        // An administrator, because registering a stored file is theirs (it names any file on the
+        // disk); the library and its limit are the same for every account.
+        var owner = Some.User().WithEmail("library-owner@example.com").AsRole(Domain.Users.UserRole.Administrator).Build();
         w.Users.Items[owner.Id] = owner;
 
         Check.Section("Media / the library at a glance");

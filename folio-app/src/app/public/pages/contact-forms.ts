@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
@@ -368,6 +368,8 @@ export type NoteMode = 'note' | 'reference';
   `
 })
 export class ContactForms {
+  /** For afterNextRender outside the constructor: a focus moved once the view is drawn. */
+  private readonly injector = inject(Injector);
   private readonly api = inject(PortfolioApi);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly beacon = inject(VisitBeacon);
@@ -488,8 +490,8 @@ export class ContactForms {
       if (face && c.pristine && !c.value) c.setValue(face, { emitEvent: false });
     });
     // Sent: focus moves to the confirmation, so a screen reader hears it and the keyboard is not lost.
-    effect(() => { if (this.noteState() === 'sent') setTimeout(() => this.noteDoneEl()?.nativeElement.focus()); });
-    effect(() => { if (this.cvState() === 'sent') setTimeout(() => this.cvDoneEl()?.nativeElement.focus()); });
+    effect(() => { if (this.noteState() === 'sent') afterNextRender(() => this.noteDoneEl()?.nativeElement.focus(), { injector: this.injector }); });
+    effect(() => { if (this.cvState() === 'sent') afterNextRender(() => this.cvDoneEl()?.nativeElement.focus(), { injector: this.injector }); });
   }
 
   setMode(mode: NoteMode): void {
@@ -543,7 +545,7 @@ export class ContactForms {
     this.noteToken.set(null);
     this.noteProblem.set(null);
     this.noteState.set('idle');
-    setTimeout(() => this.noteForm()?.nativeElement.querySelector<HTMLElement>('textarea')?.focus());
+    afterNextRender(() => this.noteForm()?.nativeElement.querySelector<HTMLElement>('textarea')?.focus(), { injector: this.injector });
   }
 
   sendNote(): void {
@@ -617,6 +619,6 @@ export class ContactForms {
 
   /** The first field with something to fix gets the focus, so its message is read first. */
   private focusFirstInvalid(form: ElementRef<HTMLFormElement> | undefined): void {
-    setTimeout(() => form?.nativeElement.querySelector<HTMLElement>('input.ng-invalid, textarea.ng-invalid')?.focus());
+    afterNextRender(() => form?.nativeElement.querySelector<HTMLElement>('input.ng-invalid, textarea.ng-invalid')?.focus(), { injector: this.injector });
   }
 }

@@ -6,6 +6,7 @@ from cdp import Chrome
 APP = 'http://localhost:4200'
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'shots', 'live')
+os.makedirs(OUT, exist_ok=True)
 STATES = {
   'code': "c.form.controls.email.setValue('onise@example.com'); c.form.controls.password.setValue('x'); c.askForCode(true); c.form.controls.code.setValue('482');",
   'recovery': "c.form.controls.email.setValue('onise@example.com'); c.form.controls.password.setValue('x'); c.useRecovery(true);",

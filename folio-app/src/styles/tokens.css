@@ -27,7 +27,7 @@
   --folio-sunk: #E4E7EB;
   --folio-border: #E2E4E9;          /* hairlines between things (decorative) */
   --folio-edge: #CDD1D9;            /* the edge of a thing you can press: button, field, chip, brand tile */
-  --folio-control: #858A95;         /* the edge of a field under the pointer: 3.5:1 */
+  --folio-control: #858A95;         /* a field's edge, a control's under the pointer: 3.5:1 on the page, 3.2 on the ground */
   --folio-text-title: #0B0C0F;      /* headings, names */
   --folio-text: #23252B;            /* reading text */
   --folio-text-muted: #575C68;      /* secondary lines */
@@ -39,6 +39,7 @@
   --folio-horizon: #1D4ED8;
   --folio-horizon-glow: #15803D;    /* the dot that says "available" */
   --folio-signal: #15803D;
+  --folio-signal-ink: #196D36;      /* the green as words on its own 14% tint (a "Published" pill): 5.3:1 */
   --folio-focus: #1D4ED8;
 
   /* ---- type: the older names for the sheet's steps. They no longer slide with the window:
@@ -82,10 +83,11 @@
   --folio-radius-0: 0;
   --folio-radius-1: 4px;            /* tiny things: a focus ring's corner, a tag inside a row */
   --folio-radius-2: 10px;           /* panels and older controls */
-  --folio-radius-card: 14px;        /* a card's own box: the portrait card, a form, a reference */
+  --folio-radius-card: 14px;        /* a card's own box: a work card's cover, a reference */
+  --folio-radius-panel: 16px;       /* the sheet's .panel, .bc, .pcard, .tcard: a bento card, the portrait card, a form */
   --folio-radius-media: 10px;       /* a picture or a video: cover, still, poster */
   --folio-radius-control: 10px;     /* a button, a field, a select, a menu */
-  --folio-radius-tile: 10px;        /* a brand logo tile at 40px */
+  --folio-radius-tile: 10px;        /* a 40px tile drawn by a component (a mark, a skeleton); folio-brand rounds itself, a quarter of its size */
   --folio-radius-pill: 999px;       /* a chip or a filter: fully round ends */
 
   /* ---- elevation: only what floats casts a shadow --------------------------
@@ -100,8 +102,15 @@
   /* ---- controls: one height everywhere ------------------------------------- */
   --folio-control-height: 44px;     /* a button, a field, a select, a tab: also the touch target */
   --folio-control-height-small: 36px; /* small button and filter chip; the hit area stays 44 */
+  /* The hit area of a control drawn smaller than it is pressed: the inset of an absolutely placed
+     ::after, read against the control's padding box, so it reaches 44 border included, whatever
+     the control's own height, and never shrinks a larger one. A small control takes the class
+     .folio-hit (styles.css), or uses the two insets on a pseudo-element of its own. */
+  --folio-hit-block: min(0px, calc((100% - var(--folio-control-height)) / 2));
+  --folio-hit-inline: min(0px, calc((100% - var(--folio-control-height)) / 2));
   --folio-on-accent: #FFFFFF;       /* text on --folio-accent-solid */
   --folio-error: #C62828;           /* a field's error edge and message: 5.6:1 */
+  --folio-on-error: #FFFFFF;        /* words on a filled error ground (a destructive button): 5.6:1 */
 
   /* ---- layout: the container, its gutter, and the rhythm between sections ----
      The v13 sheet's .wrap: 1200 wide with its edges, so 1136 of content and a gutter of 20 on a
@@ -113,11 +122,19 @@
   --folio-section-lead: 72px;
   --folio-header-height: 56px;
 
-  /* ---- motion: mirrors MotionTokens in the domain ------------------------ */
+  /* ---- motion: mirrors MotionTokens in the domain ------------------------
+     ThemeApplier writes the three durations and the curve from the owner's theme, scaled by its
+     intensity. The two after them are derived, so the theme reaches them as well: a press (the
+     sheet's 0.97x chip, 120ms) and the reveal - a page arriving, a section entering, 8px up in
+     240ms. --folio-ease is the choreography's curve; what answers the pointer (a hover's colour and
+     edge, a press, an arrow's step) and the reduced-motion fade ease out, as the sheet's table says. */
   --folio-duration-small: 150ms;
   --folio-duration-medium: 300ms;
   --folio-duration-large: 500ms;
   --folio-ease: cubic-bezier(0.2, 0, 0, 1);
+  --folio-ease-out: ease-out;
+  --folio-duration-press: calc(var(--folio-duration-small) * 0.8);
+  --folio-duration-reveal: calc(var(--folio-duration-medium) * 0.8);
 
   /* ---- measure: prose stops where reading gets hard ---------------------- */
   --folio-measure: 66ch;
@@ -177,7 +194,7 @@
     --folio-sunk: #06070A;
     --folio-border: #272A33;
     --folio-edge: #363A46;          /* a control lifts off the surface before the pointer reaches it */
-    --folio-control: #6F7482;       /* 3.8:1 on the page */
+    --folio-control: #6F7482;       /* 4.2:1 on the page, 3.8 on the surface */
     --folio-text-title: #F4F5F8;    /* 17.9:1 */
     --folio-text: #D2D5DC;          /* 13.3:1 */
     --folio-text-muted: #A0A5B1;    /* 7.9:1 */
@@ -189,9 +206,11 @@
     --folio-horizon: #8AB0FF;
     --folio-horizon-glow: #3DD68C;
     --folio-signal: #3DD68C;
+    --folio-signal-ink: #3DD68C;    /* 7.6:1 on its tint */
     --folio-focus: #8AB0FF;
     --folio-on-accent: #0B0C10;
     --folio-error: #FF6B6B;         /* 7.0:1 */
+    --folio-on-error: #0B0C10;      /* 7.0:1 - white on this red is 2.8 */
     /* At night edges replace shadows: a card has none, a floating thing a deep, quiet one. */
     --folio-shadow-card: 0 0 0 1px var(--folio-border);
     --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 32px 80px -32px rgb(0 0 0 / 0.8);
@@ -223,7 +242,7 @@
   --folio-sunk: #06070A;
   --folio-border: #272A33;
   --folio-edge: #363A46;
-  --folio-control: #6F7482;       /* 3.8:1 on the page */
+  --folio-control: #6F7482;       /* 4.2:1 on the page, 3.8 on the surface */
   --folio-text-title: #F4F5F8;    /* 17.9:1 */
   --folio-text: #D2D5DC;          /* 13.3:1 */
   --folio-text-muted: #A0A5B1;    /* 7.9:1 */
@@ -235,9 +254,11 @@
   --folio-horizon: #8AB0FF;
   --folio-horizon-glow: #3DD68C;
   --folio-signal: #3DD68C;
+  --folio-signal-ink: #3DD68C;
   --folio-focus: #8AB0FF;
   --folio-on-accent: #0B0C10;
   --folio-error: #FF6B6B;         /* 7.0:1 */
+  --folio-on-error: #0B0C10;
   --folio-shadow-card: 0 0 0 1px var(--folio-border);
   --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 32px 80px -32px rgb(0 0 0 / 0.8);
   --folio-shadow-button: none;
@@ -256,6 +277,10 @@
     --folio-duration-small: 1ms;
     --folio-duration-medium: 1ms;
     --folio-duration-large: 1ms;
+    /* The sheet's rule: no transform at all - nothing grows, slides or lifts under the pointer. */
+    --folio-hover-scale: 1;
+    --folio-hover-shift: 0px;
+    --folio-hover-lift: 0px;
   }
 }
 
@@ -264,14 +289,16 @@
    that carries the language reaches every meta line and heading inside it. */
 :lang(ka) {
   --folio-caps: none;
-  --folio-tracking-meta: 0.02em;
+  /* Not tracked at all: the owner's rule is no tracking in Georgian (the sheet's .02em is 0.25px). */
+  --folio-tracking-meta: 0;
   --folio-tracking-title: -0.0075em;
   --folio-leading-body: 1.65;
   hyphens: none;
 }
 
-/* A finger is not a pointer: no hover motion, so nothing grows or slides on a tap. */
-@media (hover: none) {
+/* A finger is not a pointer: on a touch screen no hover motion, so nothing grows or slides on a tap
+   (and styles.css keeps its controls' hover colours and edges from it, so none stays lit either). */
+@media (hover: none) and (pointer: coarse) {
   :root {
     --folio-hover-scale: 1;
     --folio-hover-shift: 0px;

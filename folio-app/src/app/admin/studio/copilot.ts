@@ -144,6 +144,9 @@ import { CopilotInsights, InterviewPrep, STUDIO_LIMITS, StudioApi, problemText }
     .figures { display: grid; gap: var(--folio-space-3); grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin: 0; }
     .figures dt { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .figures dd { margin: 0; font-weight: 500; }
+    /* A count that opens its list is one digit wide; it is pressed at 24 square, as a link is. */
+    .figures dd > a { position: relative; }
+    .figures dd > a::after { content: ""; position: absolute; inset: min(0px, calc((100% - 24px) / 2)); }
     .insights { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-2); }
     .insights li { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: baseline; }
     .is-busy { opacity: 0.6; }

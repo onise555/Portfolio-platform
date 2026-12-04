@@ -2,7 +2,6 @@ using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
-using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Persistence.Projections;
 using Microsoft.EntityFrameworkCore;
 
@@ -231,104 +230,4 @@ public sealed class ReferenceGuard : IReferenceGuard
             _ => 0,
         };
     }
-
-    private static int CountMedia(
-        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios,
-        IReadOnlyList<Domain.Media.MediaCollection> collections,
-        IReadOnlyList<Domain.Site.SiteSettings> settings,
-        IReadOnlyList<Domain.Users.User> users,
-        MediaId id)
-    {
-        var count = work.Count(w => w.CoverImage == id);
-
-        count += work.Sum(w => w.Blocks.Count(b => b switch
-        {
-            MediaBlock m => m.Media == id,
-            ComparisonBlock c => c.Before == id || c.After == id,
-            _ => false
-        }));
-
-        // Counted per occurrence rather than per item: the number is shown to the owner as
-        // "still used in N places", and two panels using one frame is two places to go and fix.
-        count += work.Sum(w => MediaInFacets(w, id));
-
-        count += portfolios.Count(p => p.Profile.Avatar == id);
-        count += portfolios.Sum(p => p.Certificates.Count(c => c.Image == id));
-        count += portfolios.Sum(p => p.Experience.Count(e => e.Logo == id));
-        count += portfolios.Sum(p => p.Education.Count(e => e.Logo == id));
-
-        count += collections.Sum(c => c.Items.Count(i => i.Media == id));
-        count += settings.Count(x => x.DefaultOgImage == id);
-        count += settings.Count(x => x.Favicon == id);
-        count += users.Count(u => u.Avatar == id);
-
-        return count;
-    }
-
-    private static int MediaInFacets(WorkItem item, MediaId id)
-    {
-        var count = 0;
-
-        if (item.Facet<FilmFacet>() is { } film)
-        {
-            if (film.Video == id) count++;
-            if (film.Poster == id) count++;
-        }
-
-        if (item.Facet<GameFacet>() is { } game)
-        {
-            if (game.Trailer == id) count++;
-            count += game.Systems.Count(s => s.Clip == id);
-        }
-
-        if (item.Facet<GalleryFacet>() is { } gallery)
-            count += gallery.Items.Count(i => i.Media == id);
-
-        if (item.Facet<BoardsFacet>() is { } boards)
-            count += boards.Boards.Sum(b => b.Items.Count(i => i.Media == id));
-
-        if (item.Facet<SequenceFacet>() is { } sequence)
-        {
-            count += sequence.Panels.Count(p => p.Image == id);
-            count += sequence.Panels.Count(p => p.DeliveredShot == id);
-        }
-
-        if (item.Facet<ProvenanceFacet>() is { } provenance)
-        {
-            count += provenance.Steps.Sum(s => s.References.Count(r => r == id));
-            count += provenance.Steps.Count(s => s.Output == id);
-        }
-
-        return count;
-    }
-
-    private static int CountTechnology(
-        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, TechnologyId id) =>
-        work.Count(w => w.Facet<CodeFacet>()?.TechStack.Contains(id) == true)
-        + portfolios.Sum(p => p.Skills.Count(s => s.Technology == id))
-        + portfolios.Sum(p => p.Experience.Count(e => e.Technologies.Contains(id)));
-
-    private static int CountTool(IReadOnlyList<WorkItem> work, ToolId id) =>
-        work.Count(w => w.Facet<FilmFacet>()?.Tools.Contains(id) == true)
-        + work.Count(w => w.Facet<DesignFacet>()?.Tools.Contains(id) == true);
-
-    private static int CountTag(
-        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, TagId id) =>
-        work.Count(w => w.Tags.Contains(id))
-        + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Tags.Contains(id)));
-
-    /// <summary>
-    /// A section's filter counts as a reference, and it is the one this guard nearly missed. A
-    /// section that filters on a deleted discipline does not error: it renders empty, on the
-    /// front page, for as long as nobody notices. That is worse than a broken link.
-    /// </summary>
-    private static int CountDiscipline(
-        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios,
-        IReadOnlyList<Domain.Threads.Thread> threads, IReadOnlyList<Domain.Sharing.ShareLink> links, DisciplineId id) =>
-        work.Count(w => w.Disciplines.Contains(id))
-        + work.Count(w => w.Facet<DesignFacet>()?.Discipline == id)
-        + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Disciplines.Contains(id)))
-        + portfolios.Sum(p => p.Skills.Count(s => s.Disciplines.Contains(id)))
-        + threads.Sum(t => t.Evidence.Count(e => e.Discipline == id))
-        + links.Count(l => l.Focus == id);
 }

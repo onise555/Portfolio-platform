@@ -95,10 +95,15 @@ public abstract class NotificationHandler : IOutboxMessageHandler
             .ToList();
 
         // Where to act on it, as a line the reader's channel can use: a button in an email and in
-        // Telegram, a plain address in an SMS. Web push already opens the admin when clicked, and
-        // an address in its two lines of text would only crowd them.
+        // Telegram, a plain address in an SMS, and where a click goes in web push - whose sender
+        // takes the line off, because an address in its two lines of text would only crowd them.
         var open = await OpenLink(notice, recipient.Locale, ct);
         var linked = open is null ? body : $"{body}\n\n{open}";
+
+        // A lock screen holds a line or two: an SMS and a push say the brief when the notice has
+        // one - who and what - rather than the first details of the full text and nothing of the rest.
+        var brief = notice.Brief?.For(recipient.Locale) ?? body;
+        var briefed = open is null ? brief : $"{brief}\n\n{open}";
 
         // SPEC 9's degradation row for Telegram reads "switch to mail", and until this it read
         // "retry five times and park": a Telegram outage threw on the first channel, the outbox
@@ -141,7 +146,7 @@ public abstract class NotificationHandler : IOutboxMessageHandler
 
             foreach (var address in addresses)
             {
-                var sent = await Deliver(sender, address, subject, channel == Channel.WebPush ? body : linked, actions, ct);
+                var sent = await Deliver(sender, address, subject, channel is Channel.WebPush or Channel.Sms ? briefed : linked, actions, ct);
 
                 if (sent.IsSuccess)
                 {
@@ -360,7 +365,10 @@ public abstract class NotificationHandler : IOutboxMessageHandler
     /// <param name="Open">Where to act on it: an admin path ("/admin/feedback/{id}"), made absolute
     /// with the site's address, or an outside address used as it is.</param>
     /// <param name="OpenLabel">What the link says; "Open it in the admin" when not given.</param>
+    /// <param name="Brief">The notice for a lock screen - an SMS, a push's two lines: who and what,
+    /// without the details an email has room for; the body when not given.</param>
     protected sealed record Notice(
         PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body,
-        IReadOnlyList<NoticeAction>? Actions = null, string? Open = null, Text? OpenLabel = null);
+        IReadOnlyList<NoticeAction>? Actions = null, string? Open = null, Text? OpenLabel = null,
+        Text? Brief = null);
 }

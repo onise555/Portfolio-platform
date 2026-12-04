@@ -123,7 +123,8 @@ interface Edit extends Seo { slug: string; }
     .item__head a { font-weight: 500; }
     .snippet { display: grid; gap: 2px; max-inline-size: 38rem; font-family: Arial, sans-serif; }
     .snippet__url { font-size: 0.8rem; color: var(--folio-text-muted); overflow-wrap: anywhere; }
-    .snippet__url a { color: inherit; }
+    .snippet__url a { position: relative; color: inherit; }
+    .snippet__url a::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - 24px) / 2)); inset-inline: 0; }
     .snippet__title { font-size: 1.05rem; color: #1a0dab; line-height: 1.3; }
     .snippet__desc { font-size: 0.85rem; color: var(--folio-text-muted); line-height: 1.45; }
     .snippet--fallback { font-style: italic; }

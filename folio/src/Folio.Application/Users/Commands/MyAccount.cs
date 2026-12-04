@@ -42,7 +42,7 @@ public sealed class UpdateMyAccountHandler : ICommandHandler<UpdateMyAccountComm
 
     public async Task<Result<bool>> Handle(UpdateMyAccountCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var renamed = actor.Value.ChangeDisplayName(c.DisplayName);
@@ -87,7 +87,7 @@ public sealed class ChangeMyEmailHandler : ICommandHandler<ChangeMyEmailCommand,
 
     public async Task<Result<bool>> Handle(ChangeMyEmailCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var user = actor.Value;
@@ -141,7 +141,7 @@ public sealed class ConfirmMyEmailHandler : ICommandHandler<ConfirmMyEmailComman
 
     public async Task<Result<bool>> Handle(ConfirmMyEmailCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var requested = actor.Value.RequestEmailChange(actor.Value.Email, _clock, EmailLinks.ValidFor);
@@ -166,7 +166,7 @@ public sealed class CancelEmailChangeHandler : ICommandHandler<CancelEmailChange
 
     public async Task<Result<bool>> Handle(CancelEmailChangeCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var cancelled = actor.Value.CancelEmailChange();
