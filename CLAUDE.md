@@ -166,8 +166,11 @@ have rather than more code:
   (`core/api/server-backend.ts`, `SERVER_API_ORIGIN`) sends them to the internal address and takes
   `no-cache` off public reads only. On the live build, phone (perf.py): Home CLS 0.664 -> 0.001 and
   LCP 3.47 -> 0.78 s, Work CLS 0.44 -> 0, Georgian Home 0.675 -> 0.012 (the late Google font),
-  Contact LCP 3.05 -> 0.64 s. Still open: CV CLS 0.27 on the live data, and phone TBT 250-380 ms.
-  `tools/verify/shifts.py` names the element behind every shift and the LCP element.
+  Contact LCP 3.05 -> 0.64 s. CV CLS 0.27 -> 0: the swap to Geist widened its chips onto a second
+  row; until Geist arrives the page is now drawn in Arial scaled to Geist's width and metrics
+  (`typography.css`, "Folio Sans Fallback", within 0.1% at 400/500/600; Android has no Arial).
+  Still open: phone TBT 250-380 ms. `tools/verify/shifts.py` names the element behind every shift
+  and the LCP element.
 - Audit on this stack: `api-sweep.py` 2281 calls over 316 operations, 0 findings; `contract.py`
   294/294; `func.py` 86 routes + 201 links clean; `flows.py` 15/15; unit specs 7/7.
 

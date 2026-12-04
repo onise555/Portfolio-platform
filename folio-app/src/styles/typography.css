@@ -40,12 +40,68 @@
   font-display: swap;
 }
 
+/*
+ * What a page is drawn in until Geist arrives (font-display: swap), shaped to take Geist's room.
+ * Without it the first paint used the platform's sans, narrower than Geist, and when Geist landed
+ * the words widened and wrapped anew: on a phone the CV's chips took a second row and pushed the
+ * sheet down 44px (CLS 0.27). Arial, which Windows, macOS and iOS all have, scaled per weight to
+ * Geist's width and given Geist's ascent and descent - measured in Chrome against the files here
+ * (Geist: ascent 1.005, descent 0.295, no line gap; Arial has no 500, so 500 is its regular drawn
+ * 4.6% wider, and 600 up is Arial Bold). Android has no Arial; there the stack goes on as before.
+ * Only the blocks the Geist face covers: Georgian keeps falling to Noto Sans Georgian. The sheet
+ * asked for this from v10 ("შრიფტის ჩატვირთვა"). Measured after: widths within 0.1% of Geist at
+ * 400/500/600, and the CV's CLS on a throttled phone 0.27 -> 0 (tools/verify/shifts.py).
+ */
+@font-face {
+  font-family: "Folio Sans Fallback";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 450;
+  size-adjust: 102.24%;
+  ascent-override: 98.3%;
+  descent-override: 28.85%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
+}
+
+@font-face {
+  font-family: "Folio Sans Fallback";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 451 549;
+  size-adjust: 104.57%;
+  ascent-override: 96.11%;
+  descent-override: 28.21%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
+}
+
+@font-face {
+  font-family: "Folio Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 550 900;
+  size-adjust: 99.55%;
+  ascent-override: 100.95%;
+  descent-override: 29.63%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
+}
+
+/* Geist Mono advances 0.6em, as Courier New does: only the vertical metrics need Geist's. */
+@font-face {
+  font-family: "Folio Mono Fallback";
+  src: local("Courier New"), local("CourierNewPSMT");
+  font-weight: 100 900;
+  ascent-override: 100.5%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
+}
+
 :root {
-  --folio-font-display: "Folio Sans", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
-  --folio-font-text: "Folio Sans", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
+  --folio-font-display: "Folio Sans", "Folio Sans Fallback", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
+  --folio-font-text: "Folio Sans", "Folio Sans Fallback", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
   /* A Georgian word in a mono meta label falls through Geist Mono, which has no Georgian, to Noto
      Sans Georgian at the same size, as the sheet sets it - not to the platform's monospace. */
-  --folio-font-mono: "Folio Mono", "Geist Mono", ui-monospace, "Noto Sans Georgian", monospace;
+  --folio-font-mono: "Folio Mono", "Folio Mono Fallback", "Geist Mono", ui-monospace, "Noto Sans Georgian", monospace;
 }
 
 @layer base {

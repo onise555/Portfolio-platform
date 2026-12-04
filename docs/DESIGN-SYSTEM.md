@@ -77,13 +77,19 @@ A perfect fourth (1.333), fluid between 375 and 1440 with `clamp()` so nothing s
 Body 16px minimum, line-height 1.7 for serif prose and 1.5 for the display face. Georgian gets
 1.75, because it sits taller at the same size.
 
-**Two families, split by `unicode-range`.** Bricolage Grotesque covers Latin in every role — its
-optical-size axis is the text cut and the display cut in one file; Noto Sans Georgian covers
-`U+10A0–10FF`. The browser picks per glyph, so a Georgian headline is the same size on the same
-line as an English one. JetBrains Mono appears inside code blocks only.
+**Two families, split by `unicode-range`.** Geist covers Latin in every role, display and text;
+Noto Sans Georgian covers `U+10A0–10FF` (and the Mtavruli and Nuskhuri blocks). The browser picks
+per glyph, so a Georgian headline is the same size on the same line as an English one. Geist Mono
+sets the meta labels and code. `folio-app/src/styles/typography.css` is the source; this paragraph
+once named Bricolage Grotesque and JetBrains Mono, which the site has not loaded since v12.
 
-All four load with `font-display: swap` and are self-hosted — a third-party font stylesheet costs
-a DNS lookup, a TLS handshake and a round trip before the first glyph, which lands on LCP.
+All load with `font-display: swap`. Geist and Geist Mono are served from the site's own `/fonts`
+— a third-party font stylesheet costs a DNS lookup, a TLS handshake and a round trip before the
+first glyph, which lands on LCP. Noto Sans Georgian still comes from Google Fonts until it is
+self-hosted too. Until Geist arrives the page is drawn in Arial scaled to Geist's width and given
+its ascent and descent (`size-adjust`, `ascent-override`, `descent-override`), as the v10 sheet's
+font-loading note asks: the words take the room they will keep, and nothing reflows on the swap
+(the CV on a phone had CLS 0.27 from exactly that).
 
 ---
 
