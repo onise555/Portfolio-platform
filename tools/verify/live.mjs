@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import zlib from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,7 +71,17 @@ https.createServer({ cert: readFileSync(join(data, 'cert.pem')), key: readFileSy
   const up = http.request({
     ...to, path: url, method: req.method,
     headers: { ...req.headers, 'x-forwarded-proto': 'https', 'x-forwarded-host': req.headers.host, 'x-forwarded-for': visitor }
-  }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+  }, r => {
+    // Compressed as the Caddyfile's `encode zstd gzip` and Cloudflare's edge do: words, not pictures.
+    const type = String(r.headers['content-type'] ?? '');
+    const accepts = String(req.headers['accept-encoding'] ?? '');
+    const coding = /(text\/|javascript|json|xml|svg)/.test(type) && !r.headers['content-encoding'] ? (/\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : null) : null;
+    if (!coding) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
+    const headers = { ...r.headers, 'content-encoding': coding, vary: [r.headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ') };
+    delete headers['content-length'];
+    res.writeHead(r.statusCode, headers);
+    r.pipe(coding === 'br' ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.createGzip()).pipe(res);
+  });
   up.on('error', e => { res.writeHead(502, { 'content-type': 'text/plain' }); res.end(`live proxy: ${e.message}`); });
   req.pipe(up);
 }).listen(8446, '127.0.0.1', () => console.log(`live on ${local}${publicUrl ? ` and ${publicUrl}` : ' (local only: no tunnel address yet)'}`));
