@@ -1,6 +1,6 @@
 import { DOCUMENT, isPlatformServer } from '@angular/common';
 import { Injectable, PLATFORM_ID, REQUEST, inject } from '@angular/core';
-import { API_ORIGIN } from '../api/api-origin';
+import { SERVER_API_ORIGIN } from '../api/api-origin';
 import { PortfolioApi } from '../api/portfolio-api';
 
 /**
@@ -18,7 +18,7 @@ import { PortfolioApi } from '../api/portfolio-api';
 export class StructuredData {
   private readonly document = inject(DOCUMENT);
   private readonly api = inject(PortfolioApi);
-  private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
+  private readonly origin = (inject(SERVER_API_ORIGIN) ?? '').replace(/\/$/, '');
   private readonly request = inject(REQUEST, { optional: true });
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
 

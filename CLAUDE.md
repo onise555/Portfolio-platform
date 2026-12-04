@@ -152,6 +152,25 @@ have rather than more code:
 
 ## Current state (2026-12-04) - read this first
 
+**The full audit, the dependencies, and Home on a phone (2026-12-04, later).**
+- Dependencies: Angular 20.3.35 / CLI and SSR 20.3.43, proxy-addr 2.0.8, body-parser 2.4.0, qs 6.16
+  (`npm audit --omit=dev`: 0, was 1 critical + 6 high), System.Formats.Cbor pinned 9.0.24 (.NET: 0
+  vulnerable). Left: 11 advisories in dev tooling only, all inside `@angular/cli`'s package fetcher
+  (`ng add`/`ng update`); npm's one fix is the CLI two majors down. CI now fails on a vulnerable site
+  package (`npm audit --omit=dev`) and runs the unit specs headless.
+- The transfer cache had never worked: the render asked `http://127.0.0.1:5133/api/...`, the browser
+  `/api/...`, so no key ever met, the browser read every public route a second time, and Home's
+  sections stood empty meanwhile - on a phone the footer rose into view and dropped (CLS 0.66; the
+  Georgian Home flashed English). Angular 20.3.35 also refuses `no-cache` responses, which public
+  reads are. Now requests are relative on both sides and the render's own `HttpBackend`
+  (`core/api/server-backend.ts`, `SERVER_API_ORIGIN`) sends them to the internal address and takes
+  `no-cache` off public reads only. On the live build, phone (perf.py): Home CLS 0.664 -> 0.001 and
+  LCP 3.47 -> 0.78 s, Work CLS 0.44 -> 0, Georgian Home 0.675 -> 0.012 (the late Google font),
+  Contact LCP 3.05 -> 0.64 s. Still open: CV CLS 0.27 on the live data, and phone TBT 250-380 ms.
+  `tools/verify/shifts.py` names the element behind every shift and the LCP element.
+- Audit on this stack: `api-sweep.py` 2281 calls over 316 operations, 0 findings; `contract.py`
+  294/294; `func.py` 86 routes + 201 links clean; `flows.py` 15/15; unit specs 7/7.
+
 **The model, the share card, the site in the open (2026-12-04).**
 - Every model feature (assistant, CV reader, alt text, feedback screen, reply drafts) calls the
   Messages API through one builder, `Folio.Infrastructure/Assistant/ModelCall.cs`: `claude-opus-5-5`,

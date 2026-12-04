@@ -12,10 +12,10 @@ import {
 /**
  * The only place that knows the API exists.
  *
- * The origin is resolved here rather than in an HTTP interceptor. One indirection fewer, and all
- * of the behaviour visible in three lines: the browser gets a relative path — which is what lets
- * the SameSite=Strict auth cookie reach the API — and the server gets an absolute one, because a
- * server-side render has no origin to be relative to.
+ * Every address here is relative, on both sides: in the browser that is what lets the
+ * SameSite=Strict auth cookie reach the API, and in the server render it is what lets the transfer
+ * cache hand the render's reads to the browser (one URL, one key). The render's requests reach
+ * the API by its internal address through `ServerApiBackend`.
  *
  * Errors are normalised into ApiProblem so no component ever inspects an HTTP status. The
  * server's stable `code` is what the UI branches on and what translation files key off, so

@@ -2,7 +2,9 @@ import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
 import { provideServerRendering, withRoutes } from '@angular/ssr';
 
 import { appConfig } from './app.config';
-import { API_ORIGIN } from './core/api/api-origin';
+import { HttpBackend } from '@angular/common/http';
+import { SERVER_API_ORIGIN } from './core/api/api-origin';
+import { ServerApiBackend } from './core/api/server-backend';
 import { serverRoutes } from './app.routes.server';
 
 /**
@@ -26,7 +28,11 @@ const serverConfig: ApplicationConfig = {
     // The server routes decide what renders where; without them every route renders on the
     // server, the owner's zone included, where there is no session cookie to find.
     provideServerRendering(withRoutes(serverRoutes)),
-    { provide: API_ORIGIN, useValue: process?.env['FOLIO_API_ORIGIN'] ?? 'http://127.0.0.1:5133' }
+    // Requests stay relative, as in the browser, so the transfer cache matches them; the backend
+    // sends each to the internal address (server-backend.ts). After withFetch's, so it wins.
+    { provide: SERVER_API_ORIGIN, useValue: process?.env['FOLIO_API_ORIGIN'] ?? 'http://127.0.0.1:5133' },
+    ServerApiBackend,
+    { provide: HttpBackend, useExisting: ServerApiBackend }
   ]
 };
 
