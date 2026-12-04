@@ -117,7 +117,10 @@
  *
  *   .folio-button                       secondary (the default): the surface and the control edge
  *   .folio-button--secondary            the same, said out loud
- *   .folio-button--primary              title ink, a 1px light along the top; a shade lighter on hover
+ *   .folio-button--primary              title ink, a 1px light along the top; a shade lighter on hover.
+ *                                       Its fill and label are --primary-fill and --primary-ink, set on the
+ *                                       button itself, so a theme that fills it with the accent
+ *                                       (ThemeApplier, PrimaryFill) changes two properties, not the rules
  *   .folio-button--accent               cobalt, for the one action a screen is for
  *   .folio-button--soft                 accent-soft ground, accent text
  *   .folio-button--ghost                no edge, no ground until hovered
@@ -180,9 +183,11 @@
 .folio-button:disabled:hover, .folio-button[aria-disabled='true']:hover { border-color: var(--folio-border); background: var(--folio-surface); }
 
 .folio-button--primary {
-  border-color: var(--folio-text-title);
-  background: var(--folio-text-title);
-  color: var(--folio-bg);
+  --primary-fill: var(--folio-text-title);
+  --primary-ink: var(--folio-bg);
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--primary-ink);
   box-shadow: var(--folio-button-edge);
 }
 .folio-button--accent { border-color: var(--folio-accent); background: var(--folio-accent); color: var(--folio-on-accent); }
@@ -190,13 +195,13 @@
   .folio-button--accent:hover:not(:disabled):not([aria-disabled='true']) { border-color: transparent; background: color-mix(in oklab, var(--folio-accent) 86%, var(--folio-text-title)); color: var(--folio-on-accent); }
   .folio-button--primary:hover:not(:disabled):not([aria-disabled='true']) {
     border-color: transparent;
-    background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg));
-    color: var(--folio-bg);
+    background: color-mix(in oklab, var(--primary-fill) 84%, var(--folio-bg));
+    color: var(--primary-ink);
   }
 }
 .folio-button--accent:active:not(:disabled) { background: color-mix(in oklab, var(--folio-accent) 80%, var(--folio-text-title)); }
-.folio-button--primary:active:not(:disabled):not([aria-disabled='true']) { background: color-mix(in oklab, var(--folio-text-title) 90%, var(--folio-bg)); }
-.folio-button--primary:disabled:hover, .folio-button--primary[aria-disabled='true']:hover { border-color: var(--folio-text-title); background: var(--folio-text-title); color: var(--folio-bg); }
+.folio-button--primary:active:not(:disabled):not([aria-disabled='true']) { background: color-mix(in oklab, var(--primary-fill) 90%, var(--folio-bg)); }
+.folio-button--primary:disabled:hover, .folio-button--primary[aria-disabled='true']:hover { border-color: var(--primary-fill); background: var(--primary-fill); color: var(--primary-ink); }
 
 .folio-button--soft { border-color: transparent; background: var(--folio-accent-soft); color: var(--folio-accent); }
 .folio-button--ghost { border-color: transparent; background: transparent; color: var(--folio-text-title); }

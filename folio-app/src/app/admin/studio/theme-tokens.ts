@@ -40,6 +40,15 @@ export function contrast(a: string, b: string): number | null {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
+/**
+ * The contrast of a label on a filled accent: the better of the site's near-black and white, which
+ * is the one derivedVars writes there (PresentationProfile's theme.button_contrast holds it to 4.5:1).
+ */
+export function accentLabelContrast(p: ThemePalette): number | null {
+  const ink = contrast(p.accent, '#0B0C10'), white = contrast(p.accent, '#FFFFFF');
+  return ink === null || white === null ? null : Math.max(ink, white);
+}
+
 /** The four pairs ThemePalette.Create checks, in its order, with its codes and thresholds. */
 export interface ContrastCheck { code: string; label: string; ratio: number | null; min: number; ok: boolean }
 export function contrastChecks(p: ThemePalette): ContrastCheck[] {
@@ -71,11 +80,15 @@ export function scaleProblem(values: readonly number[], rule: ScaleRule, what: s
 export function previewVars(t: ThemePayload, dark: boolean): Record<string, string> {
   const p = dark && t.dark ? t.dark : t.light;
   const scale = motionScale(t.motion.intensity);
+  const derived = derivedVars(p);
   const vars: Record<string, string> = {
     '--folio-bg': p.background, '--folio-surface': p.surface, '--folio-text': p.text,
     '--folio-text-muted': p.mutedText, '--folio-accent': p.accent, '--folio-border': p.border,
     // The title ink, the grounds, the edges and the ink on the accent, worked out as the site does.
-    ...derivedVars(p),
+    ...derived,
+    // The primary button as the site fills it (styles.css: --primary-fill, --primary-ink).
+    '--primary-fill': t.primaryFill === 'Accent' ? p.accent : (derived['--folio-text-title'] ?? p.text),
+    '--primary-ink': t.primaryFill === 'Accent' ? (derived['--folio-on-accent'] ?? p.background) : p.background,
     '--folio-font-display': fontStack(t.heading), '--folio-font-text': fontStack(t.body),
     '--folio-duration-small': `${Math.round(t.motion.smallMs * scale)}ms`,
     '--folio-duration-medium': `${Math.round(t.motion.mediumMs * scale)}ms`,
@@ -140,7 +153,9 @@ const BUILT_IN: ThemePayload = {
   typeScale: [17, 20, 25, 32, 40, 52],
   spacing: [4, 8, 16, 24, 40, 64, 104],
   radius: [0, 4, 10],
-  motion: { smallMs: 150, mediumMs: 300, largeMs: 500, easing: 'Standard', intensity: 'Standard' }
+  motion: { smallMs: 150, mediumMs: 300, largeMs: 500, easing: 'Standard', intensity: 'Standard' },
+  defaultScheme: 'Light',
+  primaryFill: 'Ink'
 };
 
 /** The built-in dark palette, as tokens.css declares it, for a theme that adds one. */
@@ -156,7 +171,10 @@ export function clonePayload(t: ThemePayload): ThemePayload {
     light: { ...t.light }, dark: t.dark ? { ...t.dark } : null,
     heading: { ...t.heading }, body: { ...t.body },
     typeScale: [...t.typeScale], spacing: [...t.spacing], radius: [...t.radius],
-    motion: { ...t.motion }
+    motion: { ...t.motion },
+    // A theme saved before these existed opens light with the ink button, as the API reads it.
+    defaultScheme: t.defaultScheme ?? 'Light',
+    primaryFill: t.primaryFill ?? 'Ink'
   };
 }
 
@@ -169,6 +187,16 @@ export function payloadProblems(name: string, t: ThemePayload): string[] {
     if (!p) continue;
     if (PALETTE_KEYS.some(k => !isHex(p[k]))) { out.push(`${label} palette: every colour must be a # followed by six hex digits.`); continue; }
     for (const c of contrastChecks(p)) if (!c.ok) out.push(`${label} palette: ${c.label.toLowerCase()} must reach ${c.min}:1.`);
+  }
+  if (t.defaultScheme && t.defaultScheme !== 'Light' && !t.dark)
+    out.push('A theme that opens dark, or follows the reader\'s device, needs colours for dark mode: add them first.');
+  if (t.primaryFill === 'Accent') {
+    for (const [label, p] of palettes) {
+      if (!p) continue;
+      const ratio = accentLabelContrast(p);
+      if (ratio !== null && ratio < 4.5)
+        out.push(`${label} palette: no label reads on this accent at 4.5:1 (${ratio.toFixed(2)}:1). Choose a lighter or darker accent, or fill the button with ink.`);
+    }
   }
   for (const [label, f] of [['Heading', t.heading], ['Body', t.body]] as const) {
     if (!f.name.trim() || f.name.trim().length > STUDIO_LIMITS.fontName) out.push(`Choose a ${label.toLowerCase()} typeface.`);

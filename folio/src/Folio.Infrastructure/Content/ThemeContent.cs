@@ -72,13 +72,19 @@ public sealed class ThemeContentRestorer : IThemeContentRestorer
         var motion = ThemeBuilder.Motion(stored.Motion);
         if (motion.IsFailure) return motion;
 
+        var scheme = ThemeBuilder.Scheme(stored.DefaultScheme);
+        if (scheme.IsFailure) return scheme;
+
+        var fill = ThemeBuilder.Fill(stored.PrimaryFill);
+        if (fill.IsFailure) return fill;
+
         // Everything is parsed before anything is applied. A payload that fails halfway would
         // otherwise leave the theme wearing half of an old design and half of a newer one, which
         // is a state neither version ever had and nobody asked for.
         var renamed = profile.Rename(stored.Name);
         if (renamed.IsFailure) return renamed;
 
-        var palettes = profile.UpdatePalettes(light.Value, dark, _clock);
+        var palettes = profile.UpdateColours(light.Value, dark, scheme.Value, fill.Value, _clock);
         if (palettes.IsFailure) return palettes;
 
         var typography = profile.UpdateTypography(heading.Value, body.Value, typeScale.Value, _clock);

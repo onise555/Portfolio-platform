@@ -78,6 +78,28 @@ public static class PresentationUseCaseTests
         var update = new UpdateThemeHandler(w.Portfolios, w.Themes, w.Uow, w.Clock);
         Check.Ok(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2", Payload()), default),
             "theme updated");
+        Check.True(fetched.Value.DefaultScheme == "Light" && fetched.Value.PrimaryFill == "Ink",
+            "a theme sent without a scheme or a button opens light with the ink button");
+
+        // The palette a reader first sees and the button, by name, and refused by name.
+        var night = new PaletteDto("#0B0B0C", "#141516", "#F2F2EE", "#B4B8AE", "#C6F432", "#2C2E30");
+        Check.Fails(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2",
+                Payload() with { DefaultScheme = "Dusk" }), default),
+            "theme.scheme", "a scheme that is not Light, Dark or System is refused by name");
+        Check.Fails(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2",
+                Payload() with { PrimaryFill = "Gold" }), default),
+            "theme.button", "a button that is not Ink or Accent is refused by name");
+        Check.Fails(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2",
+                Payload() with { DefaultScheme = "Dark" }), default),
+            "theme.scheme_palette", "opening dark with no dark colours is refused");
+        Check.Ok(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2",
+                Payload() with { Dark = night, DefaultScheme = "dark", PrimaryFill = "Accent" }), default),
+            "a theme that opens dark with an accent button is saved");
+        var dusk = await readTheme.Handle(new GetThemeQuery(owner, theme.Value), default);
+        Check.True(dusk.Value.DefaultScheme == "Dark" && dusk.Value.PrimaryFill == "Accent",
+            "and reads back as it was written");
+        Check.Ok(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2", Payload()), default),
+            "and back to the day in one save: the night and the scheme leave together");
 
         var setTheme = new SetPortfolioThemeHandler(w.Portfolios, w.Themes, w.Uow, w.Clock);
         Check.Ok(await setTheme.Handle(new SetPortfolioThemeCommand(owner, portfolioId, theme.Value), default),

@@ -86,5 +86,6 @@ public static class EngagementProjection
             new FontDto(t.Body.Name, t.Body.Fallback.ToString()),
             t.TypeScale.SizesPx, t.Spacing.StepsPx, t.Radius.StepsPx,
             new MotionTokensDto(t.Motion.Small.Milliseconds, t.Motion.Medium.Milliseconds,
-                t.Motion.Large.Milliseconds, t.Motion.Easing.Kind.ToString(), t.Motion.Intensity.ToString()));
+                t.Motion.Large.Milliseconds, t.Motion.Easing.Kind.ToString(), t.Motion.Intensity.ToString()),
+            t.DefaultScheme.ToString(), t.PrimaryFill.ToString());
 }

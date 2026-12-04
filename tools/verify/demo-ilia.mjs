@@ -319,13 +319,15 @@ for (const p of PIECES) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The look: legionstudio.ge's own - a night page, one lime accent, Space Grotesk over Inter, round
-// corners. The studio has no day palette, and a theme cannot yet say "dark by default", so both
-// of its palettes are the night one.
+// The look: legionstudio.ge's own - a night page, one lime accent filling the main button, Space
+// Grotesk over Inter, round corners. The site opens in the night, as the studio's does; a reader
+// who asks for the day in the header gets a day palette in the same voice, the lime darkened to an
+// olive that reads on white (4.7:1 on the page, its label 5:1).
 
 const night = { background: '#0B0B0C', surface: '#141516', text: '#F2F2EE', mutedText: '#B4B8AE', accent: '#C6F432', border: '#2C2E30' };
+const day = { background: '#F7F8F3', surface: '#FFFFFF', text: '#15171A', mutedText: '#5B6057', accent: '#4D7C0F', border: '#DADDD3' };
 const look = {
-  light: night, dark: night,
+  light: day, dark: night, defaultScheme: 'Dark', primaryFill: 'Accent',
   heading: { name: 'Space Grotesk', fallback: 'Sans' }, body: { name: 'Inter', fallback: 'Sans' },
   typeScale: [17, 20, 25, 32, 40, 52], spacing: [4, 8, 16, 24, 40, 64, 104], radius: [0, 12, 28, 999],
   motion: { smallMs: 150, mediumMs: 300, largeMs: 500, easing: 'Standard', intensity: 'Standard' },

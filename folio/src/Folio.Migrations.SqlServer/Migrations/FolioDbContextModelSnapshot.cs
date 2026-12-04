@@ -727,6 +727,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("DarkJson");
 
+                    b.Property<string>("DefaultScheme")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<string>("Heading")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -749,6 +754,11 @@ namespace Folio.Migrations.SqlServer.Migrations
 
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PrimaryFill")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<string>("Radius")
                         .IsRequired()

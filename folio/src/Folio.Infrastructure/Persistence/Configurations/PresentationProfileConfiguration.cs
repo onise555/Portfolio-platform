@@ -20,6 +20,11 @@ public sealed class PresentationProfileConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Spacing).HasConversion(Persist.SpacingConv).HasColumnName("SpacingJson");
         b.Property(x => x.Radius).HasConversion(Persist.RadiusConv).HasColumnName("RadiusJson");
         b.Property(x => x.Motion).HasConversion(Persist.Motion).HasColumnName("MotionJson");
+        // Names, not numbers, like every other enum column. The migration fills the rows that were
+        // there before with Light and Ink: a theme from before them opens light with the ink button,
+        // which is what it did.
+        b.Property(x => x.DefaultScheme).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.PrimaryFill).HasConversion<string>().HasMaxLength(16);
         b.Ignore(x => x.DomainEvents);
     }
 }

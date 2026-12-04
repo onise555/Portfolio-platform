@@ -237,15 +237,21 @@ public static class ContentSnapshotTests
         {
             var theme = await db.Set<PresentationProfile>().FirstAsync(t => t.Id == themeId);
 
-            Check.Ok(theme.UpdatePalettes(
-                ThemePalette.Create(
-                    Color.FromHex("#101010").Value, Color.FromHex("#181818").Value,
-                    Color.FromHex("#F5F5F5").Value, Color.FromHex("#8A8A8A").Value,
-                    Color.FromHex("#B4381F").Value, Color.FromHex("#2A2A2A").Value).Value,
-                null, clock),
-                "the palette is changed to something else entirely");
+            var night = ThemePalette.Create(
+                Color.FromHex("#101010").Value, Color.FromHex("#181818").Value,
+                Color.FromHex("#F5F5F5").Value, Color.FromHex("#8A8A8A").Value,
+                Color.FromHex("#B4381F").Value, Color.FromHex("#2A2A2A").Value).Value;
+            Check.Ok(theme.UpdateColours(night, night, ColorScheme.Dark, ButtonFill.Accent, clock),
+                "the palette is changed to something else entirely, opening dark with an accent button");
 
             await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var theme = await db.Set<PresentationProfile>().FirstAsync(t => t.Id == themeId);
+            Check.True(theme.DefaultScheme == ColorScheme.Dark && theme.PrimaryFill == ButtonFill.Accent,
+                "the scheme and the button are stored, read back from the database");
         }
 
         await WriteThemeSnapshot(harness, clock, themeId);
@@ -276,6 +282,18 @@ public static class ContentSnapshotTests
             Check.True(theme.Light.Surface.R == 0xFF && theme.Light.Text.R == 0x1A,
                 "and the original palette is back, read from the database rather than from memory");
             Check.True(theme.Name == "Noir", "with the name it had");
+            Check.True(theme.DefaultScheme == ColorScheme.Light && theme.PrimaryFill == ButtonFill.Ink,
+                "and it opens light with the ink button again, as that revision did");
+
+            // A revision written before the theme had a scheme or a button carries neither; it
+            // reads as what every theme was then.
+            var older = System.Text.Json.Nodes.JsonNode.Parse(
+                (await db.ContentSnapshots.Where(s => s.Profile == themeId).OrderBy(s => s.Revision).LastAsync()).Payload)!.AsObject();
+            foreach (var name in new[] { "defaultScheme", "DefaultScheme", "primaryFill", "PrimaryFill" }) older.Remove(name);
+            Check.Ok(new ThemeContentRestorer(clock).Restore(theme, older.ToJsonString()),
+                "a revision from before the scheme and the button restores");
+            Check.True(theme.DefaultScheme == ColorScheme.Light && theme.PrimaryFill == ButtonFill.Ink,
+                "as a theme that opens light with the ink button");
         }
 
         Check.Section("Revisions / a theme's revision can be named");

@@ -6513,6 +6513,8 @@ export interface components {
             spacing: number[];
             radius: number[];
             motion: components["schemas"]["MotionTokensDto"];
+            defaultScheme: string;
+            primaryFill: string;
         };
         ThemePayload: {
             light: components["schemas"]["PaletteDto"];
@@ -6523,6 +6525,8 @@ export interface components {
             spacing: number[];
             radius: number[];
             motion: components["schemas"]["MotionTokensDto"];
+            defaultScheme?: string | null;
+            primaryFill?: string | null;
         };
         ThreadDto: {
             /** Format: uuid */

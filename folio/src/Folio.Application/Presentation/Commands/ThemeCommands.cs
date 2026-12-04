@@ -10,7 +10,10 @@ namespace Folio.Application.Presentation;
 public sealed record ThemePayload(
     PaletteDto Light, PaletteDto? Dark, FontDto Heading, FontDto Body,
     IReadOnlyList<int> TypeScale, IReadOnlyList<int> Spacing, IReadOnlyList<int> Radius,
-    MotionTokensDto Motion);
+    MotionTokensDto Motion,
+    // Optional: a theme sent without them opens light with the ink button, as every theme did
+    // before they existed.
+    string? DefaultScheme = null, string? PrimaryFill = null);
 
 public sealed record CreateThemeCommand(Guid ActorId, Guid PortfolioId, string Name, ThemePayload Theme)
     : ICommand<Guid>;
@@ -77,6 +80,24 @@ public static class ThemeBuilder
         return fallback.IsFailure
             ? Result<FontFamily>.Fail(fallback.Error)
             : FontFamily.Create(d.Name, fallback.Value);
+    }
+
+    /// <summary>The palette a reader first sees; absent is the day, as before the field existed.</summary>
+    public static Result<ColorScheme> Scheme(string? value)
+    {
+        var parsed = Mapping.ToOptionalEnum<ColorScheme>(value, "theme.scheme");
+        return parsed.IsFailure
+            ? Result<ColorScheme>.Fail(parsed.Error)
+            : Result<ColorScheme>.Ok(parsed.Value ?? ColorScheme.Light);
+    }
+
+    /// <summary>What fills the primary button; absent is the ink, as before the field existed.</summary>
+    public static Result<ButtonFill> Fill(string? value)
+    {
+        var parsed = Mapping.ToOptionalEnum<ButtonFill>(value, "theme.button");
+        return parsed.IsFailure
+            ? Result<ButtonFill>.Fail(parsed.Error)
+            : Result<ButtonFill>.Ok(parsed.Value ?? ButtonFill.Ink);
     }
 
     public static Result<MotionTokens> Motion(MotionTokensDto? d)
@@ -161,8 +182,15 @@ public sealed class CreateThemeHandler : ICommandHandler<CreateThemeCommand, Gui
         var motion = ThemeBuilder.Motion(c.Theme.Motion);
         if (motion.IsFailure) return Result<Guid>.Fail(motion.Error);
 
+        var scheme = ThemeBuilder.Scheme(c.Theme.DefaultScheme);
+        if (scheme.IsFailure) return Result<Guid>.Fail(scheme.Error);
+
+        var fill = ThemeBuilder.Fill(c.Theme.PrimaryFill);
+        if (fill.IsFailure) return Result<Guid>.Fail(fill.Error);
+
         var theme = PresentationProfile.Create(portfolio.Value.Id, c.Name, light.Value, dark,
-            heading.Value, body.Value, typeScale.Value, spacing.Value, radius.Value, motion.Value);
+            heading.Value, body.Value, typeScale.Value, spacing.Value, radius.Value, motion.Value,
+            scheme.Value, fill.Value);
         if (theme.IsFailure) return Result<Guid>.Fail(theme.Error);
 
         _themes.Add(theme.Value);
@@ -227,6 +255,12 @@ public sealed class UpdateThemeHandler : ICommandHandler<UpdateThemeCommand, boo
         var motion = ThemeBuilder.Motion(c.Theme.Motion);
         if (motion.IsFailure) return Result<bool>.Fail(motion.Error);
 
+        var scheme = ThemeBuilder.Scheme(c.Theme.DefaultScheme);
+        if (scheme.IsFailure) return Result<bool>.Fail(scheme.Error);
+
+        var fill = ThemeBuilder.Fill(c.Theme.PrimaryFill);
+        if (fill.IsFailure) return Result<bool>.Fail(fill.Error);
+
         var renamed = theme.Rename(c.Name);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
@@ -234,7 +268,7 @@ public sealed class UpdateThemeHandler : ICommandHandler<UpdateThemeCommand, boo
         // failure here would leave the theme half-updated with the caller told it succeeded.
         var applied = new[]
         {
-            theme.UpdatePalettes(light.Value, dark, _clock),
+            theme.UpdateColours(light.Value, dark, scheme.Value, fill.Value, _clock),
             theme.UpdateTypography(heading.Value, body.Value, typeScale.Value, _clock),
             theme.UpdateScales(spacing.Value, radius.Value, _clock),
             theme.UpdateMotion(motion.Value, _clock)

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, InjectionToken, TransferState, computed, effect, inject, makeStateKey, signal } from '@angular/core';
+import { Injectable, InjectionToken, TransferState, computed, effect, inject, makeStateKey, signal, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { ThemeApplier } from 'design';
@@ -10,6 +10,7 @@ import {
   PublicPortfolio, PublicSite, Vocabulary, WorkItemSummary
 } from '../api/models';
 import { leadFirst } from './lens';
+import { ThemeModeStore } from './theme-mode';
 import { copyLanguage } from '../../public/copy';
 
 /** The portfolio a deployment shows when nothing names another. */
@@ -78,6 +79,7 @@ export class SiteStore {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly themes = inject(ThemeApplier);
+  private readonly themeMode = inject(ThemeModeStore);
   readonly slug = inject(PORTFOLIO_SLUG);
 
   /** The address, after redirects - the one source the face and the language are read from. */
@@ -564,8 +566,10 @@ export class SiteStore {
       this.themes.inline({
         light: t.light, dark: t.dark ?? null,
         typeScale: t.typeScale, spacing: t.spacing, radius: t.radius,
-        motion: t.motion, heading: t.heading, body: t.body
+        motion: t.motion, heading: t.heading, body: t.body, primaryFill: t.primaryFill
       });
+      // The palette the site opens in, until the reader picks one in the header.
+      untracked(() => this.themeMode.followOwner(t.defaultScheme));
     });
   }
 }

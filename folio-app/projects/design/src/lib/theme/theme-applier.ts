@@ -25,6 +25,10 @@ export interface ThemeTokens {
   motion: { smallMs: number; mediumMs: number; largeMs: number; easing?: string | null; intensity?: string | null };
   heading?: ThemeFont | null;
   body?: ThemeFont | null;
+  /** Light, Dark or System: the palette a reader sees before choosing one (ThemeModeStore). */
+  defaultScheme?: string | null;
+  /** Ink or Accent: what fills the primary button. */
+  primaryFill?: string | null;
 }
 
 /** The id of the element the inlined theme lives in, so a second write replaces the first. */
@@ -82,6 +86,10 @@ export function themeCss(tokens: ThemeTokens): string {
   if (tokens.dark) css += `:root[data-theme='dark']{${block(paletteVars(tokens.dark))}}`;
   // A dark band (tokens.css: .folio-band-dark) is the theme's night wherever it stands, light page or not.
   if (tokens.dark) css += `.folio-band-dark,[data-band='dark']{${block(paletteVars(tokens.dark))}}`;
+  // The primary button in the accent: its two properties (styles.css), set on the button so each
+  // resolves against the palette it stands in - a dark band's accent inside a dark band. The label
+  // is the ink derivedVars chose for the accent; the domain refused an accent it does not read on.
+  if (tokens.primaryFill === 'Accent') css += ':root .folio-button--primary{--primary-fill:var(--folio-accent);--primary-ink:var(--folio-on-accent);}';
   // The stylesheet's own reduced-motion rule comes earlier in the cascade than this element, so
   // the theme's durations would win over it. Said again here, after them; the press and the reveal
   // (tokens.css) are derived from the small and the medium, so they follow.

@@ -12,4 +12,6 @@ public sealed record ThemeDto(
     PaletteDto Light, PaletteDto? Dark,
     FontDto Heading, FontDto Body,
     IReadOnlyList<int> TypeScale, IReadOnlyList<int> Spacing, IReadOnlyList<int> Radius,
-    MotionTokensDto Motion);
+    MotionTokensDto Motion,
+    // Defaulted so a snapshot written before the theme had them reads as what it was then.
+    string DefaultScheme = "Light", string PrimaryFill = "Ink");

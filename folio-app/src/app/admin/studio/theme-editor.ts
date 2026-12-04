@@ -15,10 +15,10 @@ import { unsavedGuard } from '../shared/unsaved';
 import { AdminConfirm } from '../shared/confirm';
 import { RevisionTable } from './revision-table';
 import {
-  EASINGS, INTENSITIES, MotionTokens, STUDIO_LIMITS, Snapshot, StudioApi, ThemeFont, ThemePalette, ThemePayload, problemText
+  EASINGS, FILLS, INTENSITIES, MotionTokens, SCHEMES, STUDIO_LIMITS, Snapshot, StudioApi, ThemeFont, ThemePalette, ThemePayload, problemText
 } from './studio-api';
 import {
-  BUILT_IN_DARK, FONT_CHOICES, PALETTE_KEYS, PALETTE_LABELS, PaletteKey, ScaleRule, builtInDefault, clonePayload, contrastChecks,
+  BUILT_IN_DARK, FONT_CHOICES, PALETTE_KEYS, PALETTE_LABELS, PaletteKey, ScaleRule, accentLabelContrast, builtInDefault, clonePayload, contrastChecks,
   fontStack, isHex, normalHex, payloadProblems, previewVars, scaleProblem
 } from './theme-tokens';
 
@@ -27,6 +27,8 @@ type ScaleKind = 'type' | 'space' | 'radius';
 
 const EASING_LABELS: Record<string, string> = { Linear: 'Even (linear)', Standard: 'Smooth', Emphasized: 'Pronounced' };
 const INTENSITY_LABELS: Record<string, string> = { Minimal: 'Subtle - a quarter quicker', Standard: 'Standard', Expressive: 'Expressive - a quarter slower' };
+const SCHEME_LABELS: Record<string, string> = { Light: 'Light', Dark: 'Dark', System: "The reader's device" };
+const FILL_LABELS: Record<string, string> = { Ink: 'Ink, the title colour', Accent: 'The accent' };
 
 /**
  * One scale as a row of steps - type sizes, spacing or corner radius - each a number with a
@@ -204,6 +206,37 @@ export class ScaleEditor {
               <div class="actions"><button class="button button--quiet" type="button" (click)="addDark()">Add colours for dark mode</button>
                 <span class="note">Without them, readers in dark mode see these colours too.</span></div>
             }
+
+            <section class="panel">
+              <h2 class="panel__title">How the site uses them</h2>
+              <fieldset class="choice">
+                <legend class="field__label">The site opens in <em>a reader's own choice in the header always wins</em></legend>
+                <div class="checks">
+                  @for (o of schemes; track o) {
+                    <label class="check"><input type="radio" name="theme-scheme" [value]="o" [checked]="scheme() === o" (change)="scheme.set(o)" /> {{ schemeLabel(o) }}</label>
+                  }
+                </div>
+                @if (scheme() !== 'Light' && !dark()) {
+                  <p class="note">This needs colours for dark mode. <button class="button button--quiet button--small" type="button" (click)="addDark()">Add them</button></p>
+                }
+              </fieldset>
+              <fieldset class="choice">
+                <legend class="field__label">The main button is filled with</legend>
+                <div class="checks">
+                  @for (o of fills; track o) {
+                    <label class="check"><input type="radio" name="theme-fill" [value]="o" [checked]="primaryFill() === o" (change)="primaryFill.set(o)" /> {{ fillLabel(o) }}</label>
+                  }
+                </div>
+                @if (primaryFill() === 'Accent') {
+                  <ul class="checks" aria-label="Label on the accent">
+                    @for (which of palettes(); track which) {
+                      @let r = labelContrast(which);
+                      <li [class.bad]="r !== null && r < 4.5">{{ r !== null && r < 4.5 ? '✗' : '✓' }} Label on the accent{{ which === 'dark' ? ', dark mode' : '' }}: {{ r === null ? '—' : (r | number: '1.1-2') + ':1' }} (needs 4.5:1)</li>
+                    }
+                  </ul>
+                }
+              </fieldset>
+            </section>
             </div>
 
             <div class="part" [hidden]="tab() !== 'type'">
@@ -291,7 +324,7 @@ export class ScaleEditor {
           <aside class="previews" aria-label="Preview">
             @for (which of palettes(); track which) {
               <div class="preview" [style]="previewStyle(which)">
-                <p class="preview__tag">{{ which === 'light' ? 'Preview' : 'Preview, dark mode' }}</p>
+                <p class="preview__tag">{{ which === 'light' ? 'Preview' : 'Preview, dark mode' }}{{ opensIn(which) ? ' · the site opens in this' : '' }}</p>
                 <div class="preview__card">
                   <h3 class="preview__title">A piece of work</h3>
                   <p class="preview__body">Body text sits on the surface the way a summary does on the site.</p>
@@ -365,10 +398,13 @@ export class ScaleEditor {
     .preview__actions { display: flex; gap: var(--folio-space-2); flex-wrap: wrap; }
     .preview__button {
       font: inherit; padding: var(--folio-space-2) var(--folio-space-3); border-radius: var(--folio-radius-2);
-      border: 1px solid var(--folio-text); background: var(--folio-text); color: var(--folio-bg); cursor: pointer;
+      border: 1px solid var(--primary-fill); background: var(--primary-fill); color: var(--primary-ink); cursor: pointer;
       transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
-    .preview__button:hover { background: var(--folio-accent); border-color: var(--folio-accent); }
+    .preview__button:hover { background: color-mix(in oklab, var(--primary-fill) 84%, var(--folio-bg)); }
+    .choice { margin: 0; padding: 0; border: 0; display: grid; gap: var(--folio-space-2); min-inline-size: 0; }
+    .choice + .choice { margin-block-start: var(--folio-space-4); }
+    .choice legend { padding: 0; margin-block-end: var(--folio-space-2); }
     .preview__button--quiet { background: transparent; color: var(--folio-text); border-color: var(--folio-border); }
     span.preview__button { cursor: default; }
     .preview__button--quiet:hover { background: transparent; color: var(--folio-accent); }
@@ -398,6 +434,8 @@ export class ThemeEditor {
   readonly easings = EASINGS;
   /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
   get intensities() { return this.enums.values('MotionIntensity', INTENSITIES); }
+  get schemes() { return this.enums.values('ColorScheme', SCHEMES); }
+  get fills() { return this.enums.values('ButtonFill', FILLS); }
   readonly fonts = [{ key: 'heading', label: 'Headings' }, { key: 'body', label: 'Body text' }] as const;
   readonly isHex = isHex;
 
@@ -443,6 +481,10 @@ export class ThemeEditor {
   readonly spacing = signal<number[]>([]);
   readonly radius = signal<number[]>([]);
   readonly motion = signal<MotionTokens>({ smallMs: 0, mediumMs: 0, largeMs: 0, easing: 'Standard', intensity: 'Standard' });
+  /** The palette the site opens in until a reader chooses: Light, Dark or System. */
+  readonly scheme = signal<string>('Light');
+  /** What fills the primary button: Ink or Accent. */
+  readonly primaryFill = signal<string>('Ink');
 
   /** The theme as last read or saved, as JSON: what "unsaved" is measured against. */
   private readonly saved = signal<string>('');
@@ -458,7 +500,8 @@ export class ThemeEditor {
 
   readonly payload = computed<ThemePayload>(() => ({
     light: this.light(), dark: this.dark(), heading: this.heading(), body: this.body(),
-    typeScale: this.typeScale(), spacing: this.spacing(), radius: this.radius(), motion: this.motion()
+    typeScale: this.typeScale(), spacing: this.spacing(), radius: this.radius(), motion: this.motion(),
+    defaultScheme: this.scheme(), primaryFill: this.primaryFill()
   }));
 
   readonly problems = computed(() => payloadProblems(this.name(), this.payload()));
@@ -519,6 +562,8 @@ export class ThemeEditor {
     this.spacing.set(c.spacing);
     this.radius.set(c.radius);
     this.motion.set(c.motion);
+    this.scheme.set(c.defaultScheme ?? 'Light');
+    this.primaryFill.set(c.primaryFill ?? 'Ink');
     this.savedName.set(name);
     // A new theme counts as unsaved only once something is changed or named.
     this.saved.set(snapshot(name, c));
@@ -579,6 +624,14 @@ export class ThemeEditor {
 
   easingLabel(o: string): string { return EASING_LABELS[o] ?? o; }
   intensityLabel(o: string): string { return INTENSITY_LABELS[o] ?? o; }
+  schemeLabel(o: string): string { return SCHEME_LABELS[o] ?? o; }
+  fillLabel(o: string): string { return FILL_LABELS[o] ?? o; }
+  labelContrast(which: Which): number | null { return accentLabelContrast(this.palette(which)); }
+  /** Whether a reader who has not chosen sees this palette first (System: whichever their device asks for). */
+  opensIn(which: Which): boolean {
+    const s = this.scheme();
+    return s === 'System' ? false : (s === 'Dark') === (which === 'dark');
+  }
 
   previewStyle(which: Which): Record<string, string> {
     return previewVars(this.payload(), which === 'dark');

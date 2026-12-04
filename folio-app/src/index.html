@@ -6,8 +6,9 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <!-- The reader's light/dark choice, before the first paint (ThemeModeStore keeps it). -->
-  <script>try{if(localStorage.getItem('folio-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+  <!-- The palette before the first paint: the reader's kept choice (ThemeModeStore), else the owner's opening
+       (data-opens, written by the server render; "system" is the reader's device, which only this script sees). -->
+  <script>try{var r=document.documentElement,m=localStorage.getItem('folio-theme'),o=r.getAttribute('data-opens');if(m!=='dark'&&m!=='light')m=o==='dark'||(o==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';if(m==='dark')r.setAttribute('data-theme','dark');else r.removeAttribute('data-theme')}catch(e){}</script>
   <!-- The files machines read, at the origin where they look for them; the proxy hands each to the API. -->
   <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   <link rel="sitemap" type="application/xml" title="Video sitemap" href="/video-sitemap.xml">
