@@ -1,5 +1,3 @@
-using System.Net.Http.Json;
-using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Infrastructure.Assistant;
 using Microsoft.Extensions.Logging;
@@ -63,40 +61,29 @@ public sealed class ModelAltTextSuggester : IAltTextSuggester
 
         try
         {
-            var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint)
+            using var request = ModelCall.Request(options, 1024, null, new[]
             {
-                Content = JsonContent.Create(new
+                new
                 {
-                    model = options.Model,
-                    max_tokens = 200,
-                    messages = new[]
+                    role = "user",
+                    content = new object[]
                     {
                         new
                         {
-                            role = "user",
-                            content = new object[]
+                            type = "image",
+                            source = new
                             {
-                                new
-                                {
-                                    type = "image",
-                                    source = new
-                                    {
-                                        type = "base64",
-                                        media_type = contentType.ToLowerInvariant(),
-                                        data = Convert.ToBase64String(image),
-                                    },
-                                },
-                                new { type = "text", text = Instruction },
+                                type = "base64",
+                                media_type = contentType.ToLowerInvariant(),
+                                data = Convert.ToBase64String(image),
                             },
                         },
+                        new { type = "text", text = Instruction },
                     },
-                }),
-            };
+                },
+            });
 
-            request.Headers.TryAddWithoutValidation("x-api-key", options.ApiKey);
-            request.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
-
-            var response = await _http.SendAsync(request, ct);
+            using var response = await _http.SendAsync(request, ct);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -105,16 +92,9 @@ public sealed class ModelAltTextSuggester : IAltTextSuggester
                 return null;
             }
 
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-
-            var text = body.RootElement
-                .GetProperty("content")
-                .EnumerateArray()
-                .Where(part => part.GetProperty("type").GetString() == "text")
-                .Select(part => part.GetProperty("text").GetString())
-                .FirstOrDefault();
-
-            var suggestion = text?.Trim().Trim('"');
+            var answer = await ModelCall.Read(response, ct);
+            if (!answer.Finished) return null;
+            var suggestion = answer.Text?.Trim().Trim('"');
 
             // A model that answered with a paragraph has not answered the question, and pasting it
             // into a field the domain caps would only move the refusal.

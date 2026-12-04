@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Domain.Feedbacks;
@@ -54,19 +53,7 @@ public sealed class ModelFeedbackModerator : IFeedbackModerator
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint)
-            {
-                Content = JsonContent.Create(new
-                {
-                    model = options.Model,
-                    max_tokens = 200,
-                    system = Instruction,
-                    messages = new[] { new { role = "user", content = text } },
-                }),
-            };
-            request.Headers.TryAddWithoutValidation("x-api-key", options.ApiKey);
-            request.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
-
+            using var request = ModelCall.Request(options, 1024, Instruction, new[] { new { role = "user", content = text } });
             using var response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
@@ -74,13 +61,8 @@ public sealed class ModelFeedbackModerator : IFeedbackModerator
                 return null;
             }
 
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var answer = body.RootElement.GetProperty("content").EnumerateArray()
-                .Where(part => part.GetProperty("type").GetString() == "text")
-                .Select(part => part.GetProperty("text").GetString())
-                .FirstOrDefault();
-
-            return Parse(answer);
+            var answer = await ModelCall.Read(response, ct);
+            return answer.Finished ? Parse(answer.Text) : null;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
         {

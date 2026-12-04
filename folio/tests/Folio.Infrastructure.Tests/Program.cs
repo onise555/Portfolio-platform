@@ -13,6 +13,7 @@ await UploadStagingTests.Run();
 await VideoProbeTests.Run();
 await CacheTests.Run();
 await TurnstileTests.Run();
+await ModelCallTests.Run();
 await CloudflarePurgerTests.Run();
 await PersistenceTests.Run();
 

@@ -29,6 +29,17 @@ const SITE = { host: '127.0.0.1', port: 4320 };
 const SLUG = 'onise';
 const CRAWLER = { '/sitemap.xml': 'sitemap.xml', '/video-sitemap.xml': 'video-sitemap.xml', '/llms.txt': 'llms.txt', '/llms-full.txt': 'llms-full.txt' };
 
+// The owner's keys, from the file the integrations script writes and Docker reads (folio/secrets.local.env,
+// git-ignored): `Model__ApiKey=...`, `Telegram__BotToken=...`, one per line. Passed to the API only,
+// never printed - the line below names the keys it found, not their values.
+const secretsFile = join(root, 'folio', 'secrets.local.env');
+const secrets = existsSync(secretsFile)
+  ? Object.fromEntries(readFileSync(secretsFile, 'utf8').split(/\r?\n/)
+      .map(line => line.trim()).filter(line => line && !line.startsWith('#') && line.includes('='))
+      .map(line => [line.slice(0, line.indexOf('=')).trim(), line.slice(line.indexOf('=') + 1).trim()]))
+  : {};
+console.log(`secrets: ${Object.keys(secrets).length ? Object.keys(secrets).join(', ') : 'none (folio/secrets.local.env absent)'}`);
+
 const children = [];
 const start = (name, cmd, args, env) => {
   const child = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: 'inherit' });
@@ -48,7 +59,7 @@ start('api', 'dotnet', [
   `--Passkeys:Origins:0=${publicUrl || local}`,
   `--Cors:Origins:0=${local}`, ...(publicUrl ? [`--Cors:Origins:1=${publicUrl}`] : []),
   '--ForwardedHeaders:KnownProxies:0=127.0.0.1'
-]);
+], secrets);
 
 // The site's production build, as the image runs it.
 start('site', process.execPath, [join(root, 'folio-app', 'dist', 'folio-app', 'server', 'server.mjs')], {

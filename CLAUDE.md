@@ -150,7 +150,22 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
-## Current state (2026-10-26) - read this first
+## Current state (2026-12-04) - read this first
+
+**The model, the share card, the site in the open (2026-12-04).**
+- Every model feature (assistant, CV reader, alt text, feedback screen, reply drafts) calls the
+  Messages API through one builder, `Folio.Infrastructure/Assistant/ModelCall.cs`: `claude-opus-5-5`,
+  `output_config.effort` low (`Model:Effort`), the server-side fallback on a refusal (`Model:Fallback`,
+  beta `server-side-fallback-2026-07-01`), and an answer read only when `stop_reason` is `end_turn`.
+  Found: the current models always think and the thinking counts in `max_tokens`; caps of 200-800
+  left nothing for the answer, and each feature fell back silently. Caps now leave room (1024-16000).
+- The head carries og:type (a piece is an article), og:url, og:locale and twitter:card.
+- `tools/verify/live.mjs` + `tunnel.mjs`: the production build on a cleaned copy of the data
+  (`tools/verify/data/live`: invented pieces unpublished, test accounts and references gone, only what
+  is true left public), reachable through a Cloudflare quick tunnel; it reads `folio/secrets.local.env`.
+  `perf.py` (Core Web Vitals) and `load.mjs` (load) measure it: the API 550-3,200 req/s, p95 11-79 ms;
+  on a phone, layout shifts on Home, Work, CV and the Georgian Home are the next fix.
+- Suites Domain 1631 / Application 1190 / Infrastructure 989 / Guardrails 1295.
 
 **Fonts, the case studies and the production rehearsal (2026-10-26, later).**
 - Geist and Geist Mono are served from `/fonts` (the `geist` package 1.7.2, SIL OFL, licence beside

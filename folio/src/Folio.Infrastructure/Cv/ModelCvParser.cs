@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
@@ -48,19 +47,9 @@ public sealed class ModelCvParser : ICvParser
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint)
-            {
-                Content = JsonContent.Create(new
-                {
-                    model = options.Model,
-                    max_tokens = 4000,
-                    system = Instruction,
-                    messages = new[] { new { role = "user", content = $"```\n{text}\n```" } },
-                }),
-            };
-            request.Headers.TryAddWithoutValidation("x-api-key", options.ApiKey);
-            request.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
-
+            // A whole history comes back as JSON: room for every entry and the thinking before it.
+            using var request = ModelCall.Request(options, 16000, Instruction,
+                new[] { new { role = "user", content = $"```\n{text}\n```" } });
             using var response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
@@ -68,13 +57,14 @@ public sealed class ModelCvParser : ICvParser
                 return null;
             }
 
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var answer = body.RootElement.GetProperty("content").EnumerateArray()
-                .Where(part => part.GetProperty("type").GetString() == "text")
-                .Select(part => part.GetProperty("text").GetString())
-                .FirstOrDefault();
+            var answer = await ModelCall.Read(response, ct);
+            if (!answer.Finished)
+            {
+                _logger.LogInformation("CV not read by the model: it stopped with {StopReason}.", answer.StopReason);
+                return null;
+            }
 
-            return FromJson(answer);
+            return FromJson(answer.Text);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
         {
