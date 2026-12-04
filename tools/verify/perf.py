@@ -11,10 +11,13 @@ usage: py -3 perf.py [path ...]       FOLIO_APP picks the site (the live or rehe
                                       the dev server, whose bundles are unminified) -> audits/perf.md
 """
 import io, json, os, statistics, sys, time
+
+# Before cdp is imported: it trusts the live build's own certificate only when FOLIO_APP names it.
+os.environ.setdefault('FOLIO_APP', 'https://127.0.0.1:8446')
 from cdp import Chrome
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.environ.get('FOLIO_APP', 'https://127.0.0.1:8446').rstrip('/')
+APP = os.environ['FOLIO_APP'].rstrip('/')
 PATHS = [p for p in sys.argv[1:] if p.startswith('/')] or ['/', '/work', '/work/folio', '/about', '/cv', '/contact', '/?lang=ka']
 RUNS = 3
 PROFILES = {

@@ -77,6 +77,10 @@ import { TPipe } from '../copy-pipe';
     </div>
 
     <dialog #sheet class="sheet" aria-label="Menu" (close)="closed()" (cancel)="closed()">
+      <!-- The sheet's contents once the page is idle, or the moment it opens: closed, nothing of it
+           is drawn, and built with the page its links and clock were a third of the header's
+           hydration on a phone. -->
+      @defer (on idle; when sheetOpen()) {
       <div class="sheet__inner">
         <div class="sheet__top">
           <a class="header__name" routerLink="/" [queryParams]="site.carried()">{{ site.ownerName() || 'Home' }}</a>
@@ -120,6 +124,7 @@ import { TPipe } from '../copy-pipe';
           <folio-local-time class="sheet__time" />
         </div>
       </div>
+      }
     </dialog>
   `,
   styles: `
@@ -455,14 +460,23 @@ export class Header {
       const win = this.document.defaultView;
       if (!win) return;
       const read = () => this.scrolled.set(win.scrollY > 24);
-      read();
+      // The pill again whenever a font lands and changes the widths. Asking `fonts.ready` instead
+      // made the browser work out the page's styles there and then, inside hydration.
+      const fonts = this.document.fonts;
       win.addEventListener('scroll', read, { passive: true });
-      const place = () => { this.fit(); this.placePill(); };
-      win.addEventListener('resize', place, { passive: true });
-      destroy.onDestroy(() => { win.removeEventListener('scroll', read); win.removeEventListener('resize', place); });
-      // The pill after the first paint, and again when the fonts have settled the widths.
-      place();
-      this.document.fonts?.ready.then(place);
+      win.addEventListener('resize', this.measureSoon, { passive: true });
+      fonts?.addEventListener('loadingdone', this.measureSoon);
+      destroy.onDestroy(() => {
+        win.removeEventListener('scroll', read);
+        win.removeEventListener('resize', this.measureSoon);
+        fonts?.removeEventListener('loadingdone', this.measureSoon);
+        if (this.frame) win.cancelAnimationFrame(this.frame);
+      });
+      // The first reading in the next frame, on the layout that frame makes anyway: read here,
+      // inside hydration, scrollY alone forced the whole page's styles on a phone.
+      win.requestAnimationFrame(read);
+      // The pill after the first paint.
+      this.measureSoon();
     });
 
     // After every navigation, and when the owner's pages change the links: the pill moves.
@@ -470,8 +484,31 @@ export class Header {
       this.url();
       this.site.headerPages();
       this.site.professions();
-      if (this.document.defaultView) queueMicrotask(() => { this.fit(); this.placePill(); });
+      this.measureSoon();
     });
+  }
+
+  /** The frame a measurement waits for; a second request in the same frame joins it. */
+  private frame = 0;
+
+  /**
+   * Measure in the next frame, once, however many reasons ask: a navigation, the fonts, a resize.
+   * Measuring the moment each asked forced a layout of the whole page three and four times while
+   * it hydrated - on a throttled phone that was 20 to 40 ms of a task the reader waits behind.
+   */
+  private readonly measureSoon = (): void => {
+    const win = this.document.defaultView;
+    if (!win || typeof win.requestAnimationFrame !== 'function' || this.frame) return;
+    this.frame = win.requestAnimationFrame(() => {
+      this.frame = 0;
+      this.fit();
+      this.placePill();
+    });
+  };
+
+  /** Whether a media query of this header's own holds now - read without a layout. */
+  private wide(query: string): boolean {
+    return this.document.defaultView?.matchMedia(query).matches ?? false;
   }
 
   /**
@@ -482,6 +519,12 @@ export class Header {
   private fit(): void {
     const row = this.inner()?.nativeElement;
     if (!row) return;
+    // The faces are in the bar from 1024px (`.faces` below); narrower, they live in the sheet and
+    // there is nothing to fit.
+    if (!this.wide('(min-width: 1024px)')) {
+      if (this.tight()) this.tight.set(false);
+      return;
+    }
     row.classList.add('header__inner--probe');
     const over = row.scrollWidth > row.clientWidth + 1;
     row.classList.remove('header__inner--probe');
@@ -491,7 +534,8 @@ export class Header {
   /** Measure the current link and put the pill under it; none current: the pill fades. */
   private placePill(): void {
     const nav = this.island()?.nativeElement;
-    const link = nav?.querySelector<HTMLElement>('.island__link.is-active');
+    // The island is in the bar from 601px; on a phone the links are in the sheet.
+    const link = this.wide('(min-width: 601px)') ? nav?.querySelector<HTMLElement>('.island__link.is-active') : null;
     if (!nav || !link) { this.measured.set(false); this.glide.set(false); return; }
     this.glide.set(this.measured());
     this.pill.set({ x: link.offsetLeft, w: link.offsetWidth });

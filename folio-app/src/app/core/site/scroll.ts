@@ -32,6 +32,12 @@ export function provideScrollPlacement(): EnvironmentProviders {
       // A fragment: the router scrolls to it.
       if (e.anchor) return;
       if (before !== null && before === place) return;
+      // The page the visit opens on, in the next frame: scrolling now, inside hydration, made the
+      // browser lay out the whole page there and then, which the frame does anyway a moment later.
+      if (before === null && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => scroller.scrollToPosition([0, 0]));
+        return;
+      }
       scroller.scrollToPosition([0, 0]);
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());

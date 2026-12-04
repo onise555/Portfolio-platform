@@ -61,8 +61,10 @@ start('api', 'dotnet', [
   '--ForwardedHeaders:KnownProxies:0=127.0.0.1'
 ], secrets);
 
-// The site's production build, as the image runs it.
-start('site', process.execPath, [join(root, 'folio-app', 'dist', 'folio-app', 'server', 'server.mjs')], {
+// The site's production build, as the image runs it. FOLIO_DIST names another build's folder - a
+// source-mapped one tbt.py reads function names from - which is never the one a tunnel shows.
+const dist = process.env.FOLIO_DIST ? resolve(process.env.FOLIO_DIST) : join(root, 'folio-app', 'dist', 'folio-app');
+start('site', process.execPath, [join(dist, 'server', 'server.mjs')], {
   NODE_ENV: 'production',
   PORT: String(SITE.port),
   FOLIO_API_ORIGIN: `http://${API.host}:${API.port}`,

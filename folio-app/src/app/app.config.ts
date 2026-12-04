@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { ActivatedRouteSnapshot, provideRouter, withInMemoryScrolling, withViewTransitions } from '@angular/router';
-import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
+import { provideClientHydration, withEventReplay, withIncrementalHydration } from '@angular/platform-browser';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 
 import { routes } from './app.routes';
@@ -51,7 +51,9 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'disabled', anchorScrolling: 'enabled' })
     ),
     provideScrollPlacement(),
-    provideClientHydration(withEventReplay()),
+    // Incremental: what a block marks `hydrate when ...` is drawn by the server as always and woken
+    // later, in a task of its own (app.ts), rather than inside the one that hydrates the page.
+    provideClientHydration(withEventReplay(), withIncrementalHydration()),
 
     // withFetch is required under SSR: the XHR backend has no server implementation.
     // The interceptor only reports a 401; the admin's session decides what it means (auth-interceptor.ts).

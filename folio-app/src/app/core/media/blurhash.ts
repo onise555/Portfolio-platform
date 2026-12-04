@@ -9,8 +9,10 @@
  * Two decoders on purpose. `averageColor` reads the DC term alone - four characters, no canvas,
  * runs on the server - so the server-rendered HTML already carries the right colour. `toDataUrl`
  * renders the full hash on a small canvas, which only a browser has, and replaces the flat
- * colour with the blur once hydration has run.
+ * colour with the blur once the page is idle.
  */
+
+import { signal } from '@angular/core';
 
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~';
 
@@ -76,13 +78,20 @@ export function decode(hash: string, width: number, height: number, punch = 1): 
     }
   }
 
+  // Each cosine once: the same values the loop below used to compute per pixel per component,
+  // 32 768 calls for a 4x4 hash at 32x32; a throttled phone spent ~8 ms of Home's load on them.
+  const cosX = new Float64Array(width * numX);
+  for (let x = 0; x < width; x++) for (let i = 0; i < numX; i++) cosX[x * numX + i] = Math.cos((Math.PI * x * i) / width);
+  const cosY = new Float64Array(height * numY);
+  for (let y = 0; y < height; y++) for (let j = 0; j < numY; j++) cosY[y * numY + j] = Math.cos((Math.PI * y * j) / height);
+
   const pixels = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let r = 0, g = 0, b = 0;
       for (let j = 0; j < numY; j++) {
         for (let i = 0; i < numX; i++) {
-          const basis = Math.cos((Math.PI * x * i) / width) * Math.cos((Math.PI * y * j) / height);
+          const basis = cosX[x * numX + i] * cosY[y * numY + j];
           const c = colors[i + j * numX];
           r += c[0] * basis; g += c[1] * basis; b += c[2] * basis;
         }
@@ -94,9 +103,51 @@ export function decode(hash: string, width: number, height: number, punch = 1): 
   return pixels;
 }
 
-/** The blur as a data URL, or null where there is no canvas (the server) or no valid hash. */
+/**
+ * The blur as a data URL, or null where there is no canvas (the server) or no valid hash - and
+ * null until the page is idle. Drawing it is a decode and a PNG encode, ~1-2 ms a picture on a
+ * throttled phone, and every card asked for its own while the page hydrated: on Home that put
+ * 13 ms of pictures nobody could see yet into the task the reader waits behind. The blurs are
+ * drawn in idle time instead, a few at a time, and a signal tells whatever asked (a computed, a
+ * template) to ask again; until then the box has its flat average colour, as the server drew it.
+ */
 export function toDataUrl(hash: string, width = 32, height = 32): string | null {
   if (typeof document === 'undefined') return null;
+  const key = `${width}x${height}:${hash}`;
+  const known = drawn();
+  if (known.has(key)) return known.get(key) ?? null;
+  if (!waiting.has(key)) waiting.set(key, [hash, width, height]);
+  if (!scheduled) {
+    scheduled = true;
+    later(drawSome);
+  }
+  return null;
+}
+
+/** The blurs drawn so far, by size and hash. */
+const drawn = signal<ReadonlyMap<string, string | null>>(new Map());
+const waiting = new Map<string, [string, number, number]>();
+let scheduled = false;
+
+function later(run: (deadline?: IdleDeadline) => void): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+  else setTimeout(run, 0);
+}
+
+/** As many as the idle period has room for - at least one - and the rest in the next. */
+function drawSome(deadline?: IdleDeadline): void {
+  const next = new Map(drawn());
+  for (const [key, [hash, width, height]] of waiting) {
+    next.set(key, draw(hash, width, height));
+    waiting.delete(key);
+    if (deadline && !deadline.didTimeout && deadline.timeRemaining() < 3) break;
+  }
+  drawn.set(next);
+  if (waiting.size) later(drawSome);
+  else scheduled = false;
+}
+
+function draw(hash: string, width: number, height: number): string | null {
   const pixels = decode(hash, width, height);
   if (!pixels) return null;
   const canvas = document.createElement('canvas');

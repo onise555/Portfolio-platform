@@ -11,6 +11,7 @@ import { PORTFOLIO_SLUG, SiteStore } from './core/site/site';
 import { SeoWriter } from './core/site/seo';
 import { StructuredData } from './core/site/structured-data';
 import { VisitBeacon } from './core/site/visits';
+import { PageSettled } from './core/site/settled';
 
 /** Addresses the browser fetches itself: the API, stored files, and the machine files at the root. */
 const NOT_A_PAGE = /^\/(api|media|swagger)(\/|$)|\.[a-z0-9]+$/i;
@@ -45,9 +46,19 @@ const NOT_A_PAGE = /^\/(api|media|swagger)(\/|$)|\.[a-z0-9]+$/i;
     </main>
 
     @if (!admin()) {
-      <folio-footer />
-      <folio-assistant-launcher />
-      <folio-search />
+      <!-- Drawn by the server as before, woken once the page is in place and the browser is idle
+           (settled): hydrating them with the page held a phone's main thread for longer than
+           anything a reader sees first. The search is drawn only once opened, so it has nothing
+           to wake: its code arrives when idle. -->
+      @defer (hydrate when settled()) {
+        <folio-footer />
+      }
+      @defer (hydrate when settled()) {
+        <folio-assistant-launcher />
+      }
+      @defer (on idle) {
+        <folio-search />
+      }
     }
   `,
   styles: `
@@ -82,6 +93,9 @@ export class App {
 
   /** The owner's zone, and the reset page the owner reaches from an email: no public chrome. */
   readonly admin = computed(() => /^\/(admin|reset-password|confirm-email)(\/|\?|$)/.test(this.url()));
+
+  /** The first page in place and the browser idle: when the footer and the launcher hydrate (settled.ts). */
+  readonly settled = inject(PageSettled).done;
 
   /** The route without its query or fragment: what a canonical link and an alternate are built on. */
   private readonly path = computed(() => this.url().split(/[?#]/)[0] || '/');

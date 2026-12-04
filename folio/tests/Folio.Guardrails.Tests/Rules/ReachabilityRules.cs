@@ -122,7 +122,10 @@ public static class ReachabilityRules
         }
 
         var css = File.ReadAllText(tokens);
-        var faces = File.ReadAllText(typography);
+        // The faces are declared in the head of index.html, so the first paint has every one of
+        // them; typography.css names the families. Both together are what the site loads.
+        var faces = File.ReadAllText(typography)
+            + (ReadIfPresent(Path.Combine(root, "folio-app", "src", "index.html")) ?? string.Empty);
 
         var claude = ReadIfPresent(Path.Combine(root, "CLAUDE.md"));
         var design = ReadIfPresent(Path.Combine(root, "docs", "DESIGN-SYSTEM.md"));

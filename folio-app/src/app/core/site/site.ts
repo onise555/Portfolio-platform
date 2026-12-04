@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import { Injectable, InjectionToken, TransferState, computed, effect, inject, makeStateKey, signal, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -82,14 +82,21 @@ export class SiteStore {
   private readonly themeMode = inject(ThemeModeStore);
   readonly slug = inject(PORTFOLIO_SLUG);
 
-  /** The address, after redirects - the one source the face and the language are read from. */
+  /**
+   * The address, after redirects - the one source the face and the language are read from. Until
+   * the first navigation ends the router's own answer is "/", so the address the page was opened
+   * at stands in: in the browser that wait is the page's code downloading, and a Georgian page
+   * read "/" there, spoke English while it hydrated and Georgian again a second later (the Georgian
+   * Home on a phone: CLS 0.147), and asked the API for the English profile on the way.
+   */
+  private readonly opened = this.router.navigated ? this.router.url : (inject(Location).path() || '/');
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
       map(e => e.urlAfterRedirects),
-      startWith(this.router.url)
+      startWith(this.opened)
     ),
-    { initialValue: this.router.url }
+    { initialValue: this.opened }
   );
 
   private param(name: string): string | null {

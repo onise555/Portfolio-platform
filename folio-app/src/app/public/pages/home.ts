@@ -545,9 +545,12 @@ export class Home {
     effect(onCleanup => {
       const el = this.tcard()?.nativeElement;
       if (!el || !this.inBrowser || typeof ResizeObserver === 'undefined') return;
-      let last = el.offsetHeight;
+      // The first height from the observer's own first report, which comes after a layout the
+      // browser makes anyway: read here, inside hydration, it forced one of the whole page.
+      let last = -1;
       const ro = new ResizeObserver(() => {
         const now = el.offsetHeight;
+        if (last < 0) { last = now; return; }
         const byFace = performance.now() - faceAt < 800;
         const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         if (byFace && !still && Math.abs(now - last) > 1) {

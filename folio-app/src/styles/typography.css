@@ -10,91 +10,12 @@
  * served from here (/fonts, the variable woff2 of the `geist` package 1.7.2, SIL OFL - the licence
  * is beside them); the file name carries the version because /fonts is cached for a year. Noto
  * Sans Georgian still arrives from Google Fonts (index.html), named next in the stack.
+ *
+ * The faces themselves are declared in index.html's head, not here. The site's first paint carries
+ * only the critical part of this sheet and loads the rest after it; a face that came with the rest
+ * re-set every line in its family a second time on a phone, and the faces with no file of their
+ * own (the Arial and Courier New fallbacks) never reached the first paint at all.
  */
-
-@font-face {
-  font-family: "Folio Sans";
-  src: local("Geist"), url("/fonts/geist-1.7.2.woff2") format("woff2");
-  font-weight: 100 900;
-  /* Everything but the Georgian blocks the next face takes: the file carries Latin, its extensions,
-     Cyrillic, arrows and the signs; a glyph it lacks falls to the next family in the stack. */
-  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Folio Sans";
-  src: local("Noto Sans Georgian");
-  /* The same weight range as the Geist face, though Noto draws 400-700: faces join into one family
-     by unicode-range only when their descriptors match. With 400 700 here a 600 heading chose this
-     face alone, and every Latin letter fell past Geist to the next family in the stack. */
-  font-weight: 100 900;
-  unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Folio Mono";
-  src: local("Geist Mono"), url("/fonts/geist-mono-1.7.2.woff2") format("woff2");
-  font-weight: 400 500;
-  font-display: swap;
-}
-
-/*
- * What a page is drawn in until Geist arrives (font-display: swap), shaped to take Geist's room.
- * Without it the first paint used the platform's sans, narrower than Geist, and when Geist landed
- * the words widened and wrapped anew: on a phone the CV's chips took a second row and pushed the
- * sheet down 44px (CLS 0.27). Arial, which Windows, macOS and iOS all have, scaled per weight to
- * Geist's width and given Geist's ascent and descent - measured in Chrome against the files here
- * (Geist: ascent 1.005, descent 0.295, no line gap; Arial has no 500, so 500 is its regular drawn
- * 4.6% wider, and 600 up is Arial Bold). Android has no Arial; there the stack goes on as before.
- * Only the blocks the Geist face covers: Georgian keeps falling to Noto Sans Georgian. The sheet
- * asked for this from v10 ("შრიფტის ჩატვირთვა"). Measured after: widths within 0.1% of Geist at
- * 400/500/600, and the CV's CLS on a throttled phone 0.27 -> 0 (tools/verify/shifts.py).
- */
-@font-face {
-  font-family: "Folio Sans Fallback";
-  src: local("Arial"), local("ArialMT");
-  font-weight: 100 450;
-  size-adjust: 102.24%;
-  ascent-override: 98.3%;
-  descent-override: 28.85%;
-  line-gap-override: 0%;
-  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
-}
-
-@font-face {
-  font-family: "Folio Sans Fallback";
-  src: local("Arial"), local("ArialMT");
-  font-weight: 451 549;
-  size-adjust: 104.57%;
-  ascent-override: 96.11%;
-  descent-override: 28.21%;
-  line-gap-override: 0%;
-  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
-}
-
-@font-face {
-  font-family: "Folio Sans Fallback";
-  src: local("Arial Bold"), local("Arial-BoldMT");
-  font-weight: 550 900;
-  size-adjust: 99.55%;
-  ascent-override: 100.95%;
-  descent-override: 29.63%;
-  line-gap-override: 0%;
-  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
-}
-
-/* Geist Mono advances 0.6em, as Courier New does: only the vertical metrics need Geist's. */
-@font-face {
-  font-family: "Folio Mono Fallback";
-  src: local("Courier New"), local("CourierNewPSMT");
-  font-weight: 100 900;
-  ascent-override: 100.5%;
-  descent-override: 29.5%;
-  line-gap-override: 0%;
-  unicode-range: U+0000-109F, U+1100-1C8F, U+1CC0-2CFF, U+2D30-FFFF;
-}
 
 :root {
   --folio-font-display: "Folio Sans", "Folio Sans Fallback", "Geist", "Noto Sans Georgian", system-ui, sans-serif;

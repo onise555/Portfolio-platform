@@ -39,34 +39,67 @@ export class LocalTime {
 
   readonly city = computed(() => (this.site.portfolio()?.location ?? '').split(',')[0].trim() || null);
 
-  /** The site's IANA time zone, when the API sends one and the browser knows it. */
+  /** The formatter for the site's IANA time zone, when the API sends one and the browser knows it. */
   private readonly zone = computed(() => {
     const tz = (this.site.settings() as (PublicSite & { timeZone?: string | null }) | null)?.timeZone?.trim();
-    if (!tz) return null;
-    try { new Intl.DateTimeFormat('en', { timeZone: tz }); return tz; } catch { return null; }
+    return tz ? formatterFor(tz) : null;
   });
 
   readonly clock = computed(() => {
+    // The minute first: the template asks for the clock during hydration, and reading the zone
+    // then built its formatter inside the very task that hydrates the page.
     const now = this.now();
-    const tz = this.zone();
-    if (!now || !tz) return null;
-    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(now);
-    const offset = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' })
-      .formatToParts(now).find(p => p.type === 'timeZoneName')?.value ?? '').replace(/^GMT/, 'UTC').replace(/^UTC$/, 'UTC+0');
-    return { time, offset, iso: now.toISOString() };
+    if (!now) return null;
+    const format = this.zone();
+    if (!format) return null;
+    const parts = format.formatToParts(now);
+    const of = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? '';
+    const offset = of('timeZoneName').replace(/^GMT/, 'UTC').replace(/^UTC$/, 'UTC+0');
+    return { time: `${of('hour')}:${of('minute')}`, offset, iso: now.toISOString() };
   });
 
   constructor() {
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let idle: number | undefined;
       const tick = () => {
+        // The formatter here, in the idle callback's own task, not in the change detection the
+        // new minute sets off, where it joined whatever else that pass drew.
+        this.zone();
         const now = new Date();
         this.now.set(now);
         timer = setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
       };
-      tick();
-      destroy.onDestroy(() => clearTimeout(timer));
+      // The first minute when the page is idle rather than inside hydration: the zone's rules load
+      // with the first formatter, and on a throttled phone that alone held the main thread ~40 ms.
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(tick, { timeout: 2000 });
+      else timer = setTimeout(tick, 0);
+      destroy.onDestroy(() => {
+        clearTimeout(timer);
+        if (idle !== undefined) cancelIdleCallback(idle);
+      });
     });
   }
+}
+
+/**
+ * One formatter per zone for the whole page, kept: building one loads the zone's rules, and every
+ * clock on a page - the footer, the menu, a portrait's caption, Contact's fact - built three a
+ * minute, each of them. One gives the hour, the minute and the offset ("GMT+4", "GMT+5:30"),
+ * exactly as the two it replaces did. Null for a zone the browser does not know.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat | null>();
+
+function formatterFor(tz: string): Intl.DateTimeFormat | null {
+  if (!formatters.has(tz)) {
+    let made: Intl.DateTimeFormat | null = null;
+    try {
+      made = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz, timeZoneName: 'shortOffset' });
+    } catch {
+      made = null;
+    }
+    formatters.set(tz, made);
+  }
+  return formatters.get(tz) ?? null;
 }
