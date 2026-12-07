@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Into a directory of its own, so the 8.0 SDK is the only one the dotnet host can see.
       # global.json rolls forward to the latest major installed, and the runner image carries
@@ -176,7 +176,7 @@ jobs:
       NG_CLI_ANALYTICS: 'false'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
