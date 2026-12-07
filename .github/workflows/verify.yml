@@ -33,7 +33,7 @@ jobs:
       # global.json rolls forward to the latest major installed, and the runner image carries
       # newer SDKs; with AnalysisLevel=latest a newer SDK brings newer analysers, and the ceiling
       # below would read their rules as a regression this change never made.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
