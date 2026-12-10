@@ -3,9 +3,9 @@ using Folio.Domain.Common;
 using Folio.Domain.Media;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
-using Microsoft.EntityFrameworkCore;
 using Folio.Infrastructure.Persistence.Repositories;
 using Folio.TestKit;
+using Microsoft.EntityFrameworkCore;
 
 namespace Folio.Infrastructure.Tests;
 

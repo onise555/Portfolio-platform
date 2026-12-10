@@ -1,7 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
-using Folio.Domain.Work;
 using Folio.Infrastructure.Persistence.Projections;
 using Microsoft.EntityFrameworkCore;
 

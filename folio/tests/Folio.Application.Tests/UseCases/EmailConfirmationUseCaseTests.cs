@@ -1,5 +1,4 @@
 using Folio.Application.Users;
-using Folio.Domain.Common;
 using Folio.Domain.Users;
 using Folio.TestKit;
 

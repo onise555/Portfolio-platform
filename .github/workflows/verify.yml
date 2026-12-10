@@ -197,4 +197,5 @@ jobs:
         run: npx ng build
 
       - name: Unit specs
-        run: npx ng test --watch=false --browsers=ChromeHeadless
+        # The application only: the design library has no specs, and Karma fails a run of none.
+        run: npx ng test folio-app --watch=false --browsers=ChromeHeadless
