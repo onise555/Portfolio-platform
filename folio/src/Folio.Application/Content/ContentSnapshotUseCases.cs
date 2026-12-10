@@ -109,40 +109,40 @@ public sealed class RelabelContentSnapshotHandler : ICommandHandler<RelabelConte
         switch (c.Parent)
         {
             case SnapshotParent.WorkItem:
-            {
-                var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.ParentId, c.ActorId, ct);
-                if (item.IsFailure) return Result.Fail(item.Error);
+                {
+                    var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.ParentId, c.ActorId, ct);
+                    if (item.IsFailure) return Result.Fail(item.Error);
 
-                return snapshot.WorkItem == item.Value.Id
-                    ? Result.Ok()
-                    : Result.Fail(ApplicationErrors.SnapshotNotFound);
-            }
+                    return snapshot.WorkItem == item.Value.Id
+                        ? Result.Ok()
+                        : Result.Fail(ApplicationErrors.SnapshotNotFound);
+                }
 
             case SnapshotParent.Portfolio:
-            {
-                var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.ParentId, c.ActorId, ct);
-                if (portfolio.IsFailure) return Result.Fail(portfolio.Error);
+                {
+                    var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.ParentId, c.ActorId, ct);
+                    if (portfolio.IsFailure) return Result.Fail(portfolio.Error);
 
-                return snapshot.Portfolio == portfolio.Value.Id
-                    ? Result.Ok()
-                    : Result.Fail(ApplicationErrors.SnapshotNotFound);
-            }
+                    return snapshot.Portfolio == portfolio.Value.Id
+                        ? Result.Ok()
+                        : Result.Fail(ApplicationErrors.SnapshotNotFound);
+                }
 
             case SnapshotParent.Theme:
-            {
-                // The theme rollback's rule, so the two cannot disagree about who may touch a
-                // theme's history: owned through the portfolio it dresses, and anybody else's
-                // answers not-found rather than forbidden, which tells a prober nothing.
-                var theme = await _themes.GetById(new PresentationProfileId(c.ParentId), ct);
-                if (theme is null) return Result.Fail(ApplicationErrors.ThemeNotFound);
+                {
+                    // The theme rollback's rule, so the two cannot disagree about who may touch a
+                    // theme's history: owned through the portfolio it dresses, and anybody else's
+                    // answers not-found rather than forbidden, which tells a prober nothing.
+                    var theme = await _themes.GetById(new PresentationProfileId(c.ParentId), ct);
+                    if (theme is null) return Result.Fail(ApplicationErrors.ThemeNotFound);
 
-                var portfolio = await PortfolioAccess.ForOwner(_portfolios, theme.PortfolioId.Value, c.ActorId, ct);
-                if (portfolio.IsFailure) return Result.Fail(ApplicationErrors.ThemeNotFound);
+                    var portfolio = await PortfolioAccess.ForOwner(_portfolios, theme.PortfolioId.Value, c.ActorId, ct);
+                    if (portfolio.IsFailure) return Result.Fail(ApplicationErrors.ThemeNotFound);
 
-                return snapshot.Profile == theme.Id
-                    ? Result.Ok()
-                    : Result.Fail(ApplicationErrors.SnapshotNotFound);
-            }
+                    return snapshot.Profile == theme.Id
+                        ? Result.Ok()
+                        : Result.Fail(ApplicationErrors.SnapshotNotFound);
+                }
 
             default:
                 return Result.Fail(ApplicationErrors.SnapshotNotFound);

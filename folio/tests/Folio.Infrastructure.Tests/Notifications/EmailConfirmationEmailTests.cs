@@ -72,7 +72,9 @@ public static class EmailConfirmationEmailTests
             db, new INotificationSender[] { mail }, clock, NullLogger<EmailConfirmationEmailHandler>.Instance);
         await handler.Handle(new OutboxMessage
         {
-            MessageId = Guid.NewGuid(), Type = nameof(EmailConfirmationRequested), Payload = JsonStore.WriteObject(asked),
+            MessageId = Guid.NewGuid(),
+            Type = nameof(EmailConfirmationRequested),
+            Payload = JsonStore.WriteObject(asked),
         }, CancellationToken.None);
     }
 
@@ -82,7 +84,9 @@ public static class EmailConfirmationEmailTests
         var handler = new EmailChangedEmailHandler(db, new INotificationSender[] { mail }, NullLogger<EmailChangedEmailHandler>.Instance);
         await handler.Handle(new OutboxMessage
         {
-            MessageId = Guid.NewGuid(), Type = nameof(EmailChanged), Payload = JsonStore.WriteObject(changed),
+            MessageId = Guid.NewGuid(),
+            Type = nameof(EmailChanged),
+            Payload = JsonStore.WriteObject(changed),
         }, CancellationToken.None);
     }
 

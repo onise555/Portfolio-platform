@@ -1,6 +1,5 @@
 using Folio.Domain.Common;
 using Folio.Domain.Media;
-using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Persistence;
 using Folio.Infrastructure.Persistence.Projections;

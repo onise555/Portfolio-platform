@@ -1,8 +1,8 @@
 using Fido2NetLib;
 using Folio.Domain.Common;
 using Folio.Domain.Users;
-using Folio.Infrastructure.Persistence.Repositories;
 using Folio.Infrastructure.Passkeys;
+using Folio.Infrastructure.Persistence.Repositories;
 using Folio.TestKit;
 using Microsoft.Extensions.Options;
 

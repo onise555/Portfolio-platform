@@ -1,7 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Domain.Common;
-using Folio.Domain.Users;
 
 namespace Folio.Application.Auth;
 

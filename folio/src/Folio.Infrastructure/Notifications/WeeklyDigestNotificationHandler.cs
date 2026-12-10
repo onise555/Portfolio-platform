@@ -1,3 +1,4 @@
+using System.Globalization;
 using Folio.Application.Abstractions;
 using Folio.Application.Copilot;
 using Folio.Domain.Feedbacks;
@@ -6,7 +7,6 @@ using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 
 namespace Folio.Infrastructure.Notifications;
 

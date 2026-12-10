@@ -112,7 +112,12 @@ public sealed class WorkItemRepository : IWorkItemRepository
                     .Where(m => m.Id == w.CoverImage)
                     .Select(m => new
                     {
-                        m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder,
+                        m.Id,
+                        m.StorageKey,
+                        m.AltText,
+                        m.Width,
+                        m.Height,
+                        m.Placeholder,
                         // The renditions ride in the same column read, so a card can offer a
                         // srcset without a second request per cover.
                         Rendition = EF.Property<Folio.Domain.Media.MediaRendition>(m, "_rendition"),
@@ -337,7 +342,12 @@ public sealed class WorkItemRepository : IWorkItemRepository
                     .Where(m => m.Id == w.CoverImage)
                     .Select(m => new
                     {
-                        m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder,
+                        m.Id,
+                        m.StorageKey,
+                        m.AltText,
+                        m.Width,
+                        m.Height,
+                        m.Placeholder,
                         // The renditions ride in the same column read, so a card can offer a
                         // srcset without a second request per cover.
                         Rendition = EF.Property<Folio.Domain.Media.MediaRendition>(m, "_rendition"),
