@@ -61,7 +61,7 @@ public sealed class GitHubRepositoryReader : IRepositoryReader
                 repo.Name ?? name, repo.Description, readme, string.IsNullOrWhiteSpace(repo.Homepage) ? null : repo.Homepage,
                 languages, repo.Topics ?? new List<string>(), repo.StargazersCount, repo.ForksCount, repo.PushedAt);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException or JsonException)
         {
             _logger.LogInformation(e, "Repository {Owner}/{Name} could not be read.", owner, name);
             return null;

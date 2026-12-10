@@ -64,7 +64,7 @@ public sealed class ModelFeedbackModerator : IFeedbackModerator
             var answer = await ModelCall.Read(response, ct);
             return answer.Finished ? Parse(answer.Text) : null;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException or JsonException or KeyNotFoundException)
         {
             _logger.LogInformation(e, "Feedback not screened: the model call failed.");
             return null;
