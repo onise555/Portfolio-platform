@@ -48,7 +48,7 @@ public sealed class ModelReplyDrafter : IReplyDrafter
             var draft = answer.Finished ? answer.Text?.Trim() : null;
             return draft is { Length: > 0 and <= 2000 } ? draft : null;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException or JsonException or KeyNotFoundException)
         {
             _logger.LogInformation(e, "Reply not drafted by the model; the template drafts.");
             return null;

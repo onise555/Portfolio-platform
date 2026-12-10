@@ -87,7 +87,7 @@ public sealed class ModelEmbeddingProvider : IEmbeddingProvider
                 vectors.AddRange(body.Data.OrderBy(d => d.Index).Select(d => d.Embedding));
             }
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException or JsonException)
         {
             _logger.LogWarning(e, "Embedding call failed; search answers from SQL alone.");
             return Array.Empty<float[]>();

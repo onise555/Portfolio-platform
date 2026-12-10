@@ -141,7 +141,7 @@ public sealed class ModelResponder : IAssistantResponder
             _cache.Put(conversation.PortfolioId, message, reply, now);
             return Result<AssistantReply>.Ok(reply);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException or JsonException)
         {
             _logger.LogWarning(ex, "The model could not be reached; used the retrieval answer.");
             return grounded;
