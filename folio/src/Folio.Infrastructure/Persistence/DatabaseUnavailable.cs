@@ -48,6 +48,11 @@ public static class DatabaseUnavailable
             {
                 case SqliteException sqlite when SqliteCodes.Contains(sqlite.SqliteErrorCode):
                 case SqlException sql when sql.IsTransient || SqlServerNumbers.Contains(sql.Number):
+                // On Linux the managed network layer reports a server it could not reach as number
+                // 0 at severity 20 ("TCP Provider, error: 40"), not as the Windows socket errors
+                // above, and IsTransient says no. Number 0 is an error the client raised itself,
+                // and severity 20 and up ends the connection: together, the server was not there.
+                case SqlException { Number: 0, Class: >= 20 }:
                 case TimeoutException:
                     return true;
 
