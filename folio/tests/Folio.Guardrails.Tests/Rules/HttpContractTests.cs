@@ -5406,7 +5406,9 @@ public static class HttpContractTests
             // in this harness, so these rows stay exactly as written until the routes change them.
             Folio.Infrastructure.Outbox.OutboxMessage Row(string payload) => new()
             {
-                Type = "AuditProbe", Payload = payload, OccurredAt = now,
+                Type = "AuditProbe",
+                Payload = payload,
+                OccurredAt = now,
             };
 
             var parked = Row("{\"probe\":1}");
@@ -5691,7 +5693,11 @@ public static class HttpContractTests
             };
             var parked = new Folio.Infrastructure.Outbox.OutboxMessage
             {
-                Type = "MaskProbe", Payload = "{\"probe\":true}", OccurredAt = now, Attempts = 5, ParkedAt = now,
+                Type = "MaskProbe",
+                Payload = "{\"probe\":true}",
+                OccurredAt = now,
+                Attempts = 5,
+                ParkedAt = now,
             };
 
             db.Outbox.AddRange(reset, parked);
