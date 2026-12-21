@@ -43,7 +43,7 @@
     <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="8.0.11" />
 
     <!-- SPEC 9: retry with jitter, circuit breaker and timeout on every outbound call. -->
-    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="9.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
 
     <!-- SPEC 9: traces and metrics, with the correlation id Serilog already writes. -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />
